@@ -68,6 +68,13 @@ class Settings(BaseSettings):
     # client falls back to on-device speech synthesis.
     pronunciation_assets_url: str = ""
 
+    # --- Handwriting --------------------------------------------------------
+
+    # Loads the trained Keras model via its PyTorch backend — TensorFlow has no
+    # Python 3.14 wheels. Off by default for the same reason as the
+    # pronunciation model: startup cost that most work does not need.
+    handwriting_model_enabled: bool = False
+
     # --- CORS ---------------------------------------------------------------
 
     # A native iOS app sends no Origin header, so it needs nothing here. This
