@@ -38,13 +38,28 @@ uvicorn app.main:app --reload
 
 ### iOS
 
-Requires full Xcode (not just Command Line Tools).
+Building and running requires full Xcode. Verifying the code does not:
+
+```bash
+./scripts/typecheck-ios.sh   # typechecks every SwiftUI source against the macOS SDK
+./scripts/verify-logic.sh    # compiles the sources and runs assertions against them
+```
+
+Neither XCTest nor Swift Testing ships with Command Line Tools, so `ios/AneesTests/`
+cannot run until Xcode is installed. `verify-logic.sh` covers the pure logic in the
+meantime — locale formatting, validation rules, model invariants, and the full session
+state machine.
+
+With Xcode installed:
 
 ```bash
 cd ios
 xcodegen generate   # regenerates Anees.xcodeproj from project.yml after any target/config change
 open Anees.xcodeproj
 ```
+
+`project.yml` is the source of truth for the Xcode project; `Anees.xcodeproj` is generated
+and committed for convenience.
 
 ## Development process
 

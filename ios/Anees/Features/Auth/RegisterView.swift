@@ -1,0 +1,76 @@
+import SwiftUI
+
+struct RegisterView: View {
+    @EnvironmentObject private var environmentSession: AppSession
+    @Environment(\.dismiss) private var dismiss
+    @StateObject private var model: RegisterViewModel
+
+    init(session: AppSession) {
+        _model = StateObject(wrappedValue: RegisterViewModel(session: session))
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: AppSpacing.lg) {
+                SheetHeader(
+                    title: "إنشاء حساب",
+                    subtitle: "لنبدأ رحلتنا مع أنيس"
+                ) { dismiss() }
+
+                VStack(spacing: AppSpacing.md) {
+                    AppTextField(
+                        placeholder: "الاسم الكامل",
+                        icon: "person",
+                        text: $model.name,
+                        errorMessage: model.error(for: "name")
+                    )
+                    AppTextField(
+                        placeholder: "البريد الإلكتروني",
+                        icon: "envelope",
+                        text: $model.email,
+                        errorMessage: model.error(for: "email")
+                    )
+                    AppTextField(
+                        placeholder: "كلمة المرور",
+                        icon: AppIcons.lock,
+                        text: $model.password,
+                        isSecure: true,
+                        errorMessage: model.error(for: "password")
+                    )
+                    AppTextField(
+                        placeholder: "تأكيد كلمة المرور",
+                        icon: AppIcons.lock,
+                        text: $model.confirmation,
+                        isSecure: true,
+                        errorMessage: model.error(for: "confirmation")
+                    )
+                }
+
+                if let formError = model.formError {
+                    FormBanner(message: formError, kind: .error)
+                }
+
+                Button {
+                    Task { await model.register() }
+                } label: {
+                    SubmitLabel(title: "إنشاء حساب", isLoading: model.isSubmitting)
+                }
+                .buttonStyle(.appPrimary)
+                .disabled(model.isSubmitting)
+
+                HStack(spacing: AppSpacing.xs) {
+                    Text("لدي حساب؟")
+                        .font(AppTypography.callout)
+                        .foregroundStyle(AppColors.inkSoft)
+                    Button("تسجيل الدخول") { dismiss() }
+                        .font(AppTypography.bodyEmphasis)
+                        .foregroundStyle(AppColors.teal)
+                }
+                .frame(maxWidth: .infinity)
+            }
+            .padding(AppSpacing.screenMargin)
+        }
+        .background(AppColors.background)
+        .scrollDismissesKeyboard(.interactively)
+    }
+}

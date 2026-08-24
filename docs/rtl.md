@@ -88,11 +88,11 @@ Set explicitly on `AppLocale.calendar`.
 ## Verifying
 
 ```bash
-./scripts/verify-locale.sh    # runs the locale assertions as an executable
+./scripts/verify-logic.sh    # runs the locale assertions as an executable
 ./scripts/typecheck-ios.sh    # typechecks all SwiftUI sources
 ```
 
-`verify-locale.sh` exists because neither XCTest nor Swift Testing ships with Xcode
+`verify-logic.sh` exists because neither XCTest nor Swift Testing ships with Xcode
 Command Line Tools — the real suite in `ios/AneesTests/` cannot run until Xcode is
 installed. Locale rendering fails silently rather than crashing, so it gets an executable
 check that runs anywhere Swift does. It mirrors `AppLocaleTests` and must be kept in sync.

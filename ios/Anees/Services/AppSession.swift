@@ -1,0 +1,145 @@
+import Foundation
+import SwiftUI
+
+/// The app's single source of truth for who is signed in and which child is using
+/// the device.
+///
+/// Every screen transition in the onboarding flow is a consequence of `phase`
+/// changing, rather than a view pushing the next view. That keeps the flow
+/// describable in one place and means restoring a session on launch lands in the
+/// right screen without replaying the whole journey.
+@MainActor
+final class AppSession: ObservableObject {
+
+    enum Phase: Equatable {
+        /// Restoring a persisted session. First frame only.
+        case launching
+        /// First run — the Anees introduction has not been seen.
+        case onboarding
+        /// No valid session.
+        case unauthenticated
+        /// Signed in, but the parent has not created a child profile yet.
+        case needsChildProfile
+        /// Signed in with children to choose between.
+        case selectingChild
+        /// A child is using the app.
+        case active(Child)
+    }
+
+    @Published private(set) var phase: Phase = .launching
+    @Published private(set) var parent: Parent?
+    @Published private(set) var children: [Child] = []
+
+    private let auth: AuthService
+    private let store: SessionStore
+    private let defaults: UserDefaults
+
+    private var session: AuthSession?
+
+    private static let onboardingSeenKey = "anees.onboarding.seen"
+
+    init(
+        auth: AuthService,
+        store: SessionStore = KeychainSessionStore(),
+        defaults: UserDefaults = .standard
+    ) {
+        self.auth = auth
+        self.store = store
+        self.defaults = defaults
+    }
+
+    // MARK: - Launch
+
+    /// Restores a persisted session, or routes to onboarding/login.
+    ///
+    /// An expired session is cleared rather than refreshed: the mock service has
+    /// no refresh endpoint, and silently failing to refresh would strand the user
+    /// on a screen whose data never loads. Token refresh arrives with Supabase in
+    /// Phase 5.
+    func restore() async {
+        guard let stored = store.load(), !stored.isExpired else {
+            try? store.clear()
+            phase = hasSeenOnboarding ? .unauthenticated : .onboarding
+            return
+        }
+
+        session = stored
+        parent = stored.parent
+        await loadChildren(for: stored.parent.id)
+    }
+
+    var hasSeenOnboarding: Bool {
+        defaults.bool(forKey: Self.onboardingSeenKey)
+    }
+
+    func completeOnboarding() {
+        defaults.set(true, forKey: Self.onboardingSeenKey)
+        phase = .unauthenticated
+    }
+
+    // MARK: - Auth
+
+    func signIn(email: String, password: String) async throws {
+        let session = try await auth.signIn(email: email, password: password)
+        try await adopt(session)
+    }
+
+    func register(name: String, email: String, password: String) async throws {
+        let session = try await auth.register(name: name, email: email, password: password)
+        try await adopt(session)
+    }
+
+    func sendPasswordReset(email: String) async throws {
+        try await auth.sendPasswordReset(email: email)
+    }
+
+    func signOut() async {
+        try? await auth.signOut()
+        try? store.clear()
+        session = nil
+        parent = nil
+        children = []
+        phase = .unauthenticated
+    }
+
+    // MARK: - Children
+
+    func createChild(_ draft: NewChildDraft) async throws {
+        guard let parentId = parent?.id else { throw AuthError.sessionExpired }
+        let child = try await auth.createChild(draft, parentId: parentId)
+        children.append(child)
+        phase = .active(child)
+    }
+
+    func select(_ child: Child) {
+        phase = .active(child)
+    }
+
+    /// Returns to the child picker without signing the parent out — the "switch
+    /// child" action, distinct from logout.
+    func deselectChild() {
+        phase = children.isEmpty ? .needsChildProfile : .selectingChild
+    }
+
+    // MARK: - Internals
+
+    private func adopt(_ session: AuthSession) async throws {
+        try store.save(session)
+        self.session = session
+        self.parent = session.parent
+        await loadChildren(for: session.parent.id)
+    }
+
+    private func loadChildren(for parentId: String) async {
+        do {
+            children = try await auth.children(forParent: parentId)
+        } catch {
+            // A failed child fetch must not strand the parent on the splash
+            // screen. Treat it as "no children yet" — the profile screen can
+            // retry, and creating a duplicate is recoverable where a dead end
+            // is not.
+            children = []
+        }
+        phase = children.isEmpty ? .needsChildProfile : .selectingChild
+    }
+}
