@@ -86,3 +86,42 @@ All six open a sheet naming the module and stating that its backend is ready and
 its screen is not. During a phase-by-phase build that is more useful than a blank
 sheet or a dead tap — and every one of those six endpoints is implemented and
 reachable through the client already.
+
+## مكتبتي (Phase 15)
+
+`LibraryView` lists what the child has made, with a detail sheet for reading.
+
+**The filter chips are built from the child's own library**, not from the eight
+possible topics. Offering a filter that returns nothing is a dead end, and a
+child who has only written about الصدق should not face seven empty chips.
+
+The mockup shows "كل القصص · تعليمية · قصص قصيرة · قصص المفضلة". Two of those
+describe attributes the data does not carry: nothing marks a story
+"educational" — they all are — and "short" is a consequence of the child's level
+rather than a category. Topic is offered instead, which is a real attribute the
+child chose.
+
+**Filtering happens on device.** The library is capped at fifty, so narrowing
+locally is instant and avoids a round trip per chip tap.
+
+**Favouriting is optimistic and rolls back.** The heart responds to the tap
+immediately, then reconciles with the server. On failure the change is reverted
+rather than left showing a state the server rejected — there is a test for it.
+
+**The detail view is where `AppTypography.readingBody` finally earns its place.**
+Long-form Arabic at body size with default leading has stacked harakat colliding
+between lines, which is exactly the text a child is trying to decode. The
+glossary sits after the story rather than beside it: a child reads first, and a
+sidebar of definitions competes for attention — on a phone there is no room for
+one anyway.
+
+**Story rows use a tinted glyph, not artwork.** The mockup shows per-story
+illustrations; nothing generates them, and one placeholder image repeated down
+the list reads worse than a coloured mark.
+
+### Testing the client for real
+
+`scripts/verify-logic.sh` now installs a `URLProtocol` stub and drives the actual
+`AneesAPI` through it. URL building, snake_case encoding, decoding, multipart
+assembly, and error mapping all execute — only the network is faked. That covers
+the layer where a hand-written HTTP client is most likely to be quietly wrong.

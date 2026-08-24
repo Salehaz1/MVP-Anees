@@ -31,6 +31,26 @@ func expectEqual<T: Equatable>(_ label: String, _ actual: T, _ expected: T) {
 
 func section(_ title: String) { print("\n\(title)") }
 
+extension URLRequest {
+    /// `httpBody` is nil once URLSession has converted the body to a stream,
+    /// which it does for uploads. Read whichever is populated.
+    func bodyData() -> Data? {
+        if let body = httpBody { return body }
+        guard let stream = httpBodyStream else { return nil }
+        stream.open()
+        defer { stream.close() }
+        var data = Data()
+        var buffer = [UInt8](repeating: 0, count: 4096)
+        while stream.hasBytesAvailable {
+            let read = stream.read(&buffer, maxLength: 4096)
+            if read <= 0 { break }
+            data.append(buffer, count: read)
+        }
+        return data
+    }
+}
+
+
 // ─────────────────────────────────────────────────────────────
 section("Locale · Western digits, not Eastern Arabic-Indic")
 expectEqual("48", 48.arabicCount, "48")
@@ -460,6 +480,172 @@ expect("plain seconds accepted", withoutFraction?.createdAt != nil)
 
 section("API · an untitled story still has something to show")
 expectEqual("fallback title", (withFraction?.displayTitle ?? ""), "قصة بلا عنوان")
+
+
+// ─────────────────────────────────────────────────────────────
+// Exercises the real AneesAPI against intercepted HTTP: URL building, JSON
+// encoding, decoding, and error mapping all run. Only the network is faked.
+
+final class StubProtocol: URLProtocol, @unchecked Sendable {
+    nonisolated(unsafe) static var handler: ((URLRequest) -> (Int, Data))?
+    nonisolated(unsafe) static var lastRequest: URLRequest?
+
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+
+    override func startLoading() {
+        StubProtocol.lastRequest = request
+        let (status, data) = StubProtocol.handler?(request) ?? (200, Data("{}".utf8))
+        let response = HTTPURLResponse(
+            url: request.url!, statusCode: status,
+            httpVersion: nil, headerFields: ["Content-Type": "application/json"]
+        )!
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: data)
+        client?.urlProtocolDidFinishLoading(self)
+    }
+
+    override func stopLoading() {}
+}
+
+func stubbedAPI(token: String? = "test-token") -> AneesAPI {
+    let config = URLSessionConfiguration.ephemeral
+    config.protocolClasses = [StubProtocol.self]
+    return AneesAPI(
+        baseURL: URL(string: "https://api.test")!,
+        session: URLSession(configuration: config),
+        tokenProvider: { token }
+    )
+}
+
+section("API client · builds the versioned path and decodes")
+StubProtocol.handler = { _ in (200, Data(#"{"status":"ok","service":"anees-api"}"#.utf8)) }
+if let health = try? await stubbedAPI().health() {
+    expectEqual("service", health.service, "anees-api")
+    expectEqual("path", StubProtocol.lastRequest?.url?.path ?? "", "/api/v1/health")
+} else {
+    expect("health call succeeded", false)
+}
+
+section("API client · authenticated calls carry a bearer token")
+StubProtocol.handler = { _ in (200, Data(#"["الصدق","التعاون"]"#.utf8)) }
+_ = try? await stubbedAPI().storyTopics()
+expectEqual(
+    "authorization header",
+    StubProtocol.lastRequest?.value(forHTTPHeaderField: "Authorization") ?? "",
+    "Bearer test-token"
+)
+
+section("API client · a missing token fails before any request")
+StubProtocol.lastRequest = nil
+do {
+    _ = try await stubbedAPI(token: nil).storyTopics()
+    expect("should have thrown", false)
+} catch let error as APIError {
+    expectEqual("error", error, APIError.unauthenticated)
+    expect("no request was sent", StubProtocol.lastRequest == nil)
+} catch {
+    expect("threw APIError", false)
+}
+
+section("API client · bodies encode to snake_case")
+StubProtocol.handler = { _ in
+    (200, Data(#"{"original_text":"ن","corrected_text":"ن","errors":[],"score":100,"feedback":"ممتاز"}"#.utf8))
+}
+_ = try? await stubbedAPI().checkWriting(childId: "child-1", text: "ذهب الى المدرسه")
+if let body = StubProtocol.lastRequest?.bodyData(),
+   let json = try? JSONSerialization.jsonObject(with: body) as? [String: Any] {
+    expect("child_id is snake_case", json["child_id"] as? String == "child-1")
+    expect("text sent", json["text"] as? String == "ذهب الى المدرسه")
+} else {
+    expect("request body readable", false)
+}
+
+section("API client · the server's Arabic error is surfaced")
+StubProtocol.handler = { _ in
+    (429, Data(#"{"code":"rate_limited","message":"محاولات كثيرة. انتظر قليلًا"}"#.utf8))
+}
+do {
+    _ = try await stubbedAPI().checkWriting(childId: "c", text: "نص")
+    expect("should have thrown", false)
+} catch let error as APIError {
+    expectEqual("message", error.errorDescription ?? "", "محاولات كثيرة. انتظر قليلًا")
+    expect("retryable", error.isRetryable)
+} catch {
+    expect("threw APIError", false)
+}
+
+section("API client · a 401 asks for re-authentication")
+StubProtocol.handler = { _ in (401, Data(#"{"code":"unauthenticated","message":"انتهت الجلسة"}"#.utf8)) }
+do {
+    _ = try await stubbedAPI().storyTopics()
+    expect("should have thrown", false)
+} catch let error as APIError {
+    expect("needs re-auth", error.requiresReauthentication)
+    expect("not retryable", !error.isRetryable)
+} catch {
+    expect("threw APIError", false)
+}
+
+section("API client · multipart carries the fields and the file")
+StubProtocol.handler = { _ in
+    (200, Data(#"{"target_letter":"ب","predicted_letter":"ب","score":95,"is_correct":true,"message":"ممتاز","hint":"جرّب"}"#.utf8))
+}
+let pronunciation = try? await stubbedAPI().evaluatePronunciation(
+    childId: "child-1", targetLetter: "ب", wav: Data([0x52, 0x49, 0x46, 0x46])
+)
+expectEqual("decoded score", pronunciation?.score ?? 0, 95)
+expect(
+    "multipart content type",
+    (StubProtocol.lastRequest?.value(forHTTPHeaderField: "Content-Type") ?? "")
+        .hasPrefix("multipart/form-data; boundary=")
+)
+if let body = StubProtocol.lastRequest?.bodyData(),
+   let text = String(data: body, encoding: .utf8) {
+    expect("child_id part", text.contains(#"name="child_id""#))
+    expect("target_letter part", text.contains(#"name="target_letter""#))
+    expect("file part", text.contains(#"filename="recording.wav""#))
+} else {
+    expect("multipart body readable", false)
+}
+
+section("API client · query parameters are attached")
+StubProtocol.handler = { _ in (200, Data("[]".utf8)) }
+_ = try? await stubbedAPI().library(childId: "child-9", favoritesOnly: true)
+let libraryQuery = StubProtocol.lastRequest?.url?.query ?? ""
+expect("child_id in query", libraryQuery.contains("child_id=child-9"))
+expect("favorites_only in query", libraryQuery.contains("favorites_only=true"))
+
+section("Library · filters are built from what the child actually has")
+let libraryModel = await LibraryViewModel(api: stubbedAPI(), childId: "c")
+StubProtocol.handler = { _ in
+    (200, Data(#"[{"id":"a","title":"أ","content":"ن","topic":"الصدق","character":null,"level":"beginner","vocabulary":[],"is_favorite":true,"created_at":null},{"id":"b","title":"ب","content":"ن","topic":"التعاون","character":null,"level":"beginner","vocabulary":[],"is_favorite":false,"created_at":null}]"#.utf8))
+}
+await libraryModel.load()
+let filterIds = await libraryModel.availableFilters.map(\.id)
+expect("all offered", filterIds.contains("all"))
+expect("favorites offered when one exists", filterIds.contains("favorites"))
+expect("present topics offered", filterIds.contains("topic:الصدق"))
+// Offering a filter that returns nothing is a dead end; only topics the child
+// has written about appear.
+expectEqual("no empty chips", filterIds.count, 4)
+
+section("Library · filters narrow the list")
+await MainActor.run { libraryModel.filter = .favorites }
+expectEqual("favorites", await libraryModel.visibleStories.count, 1)
+await MainActor.run { libraryModel.filter = .topic("التعاون") }
+expectEqual("by topic", await libraryModel.visibleStories.first?.id ?? "", "b")
+await MainActor.run { libraryModel.filter = .all }
+expectEqual("all", await libraryModel.visibleStories.count, 2)
+
+section("Library · a failed favourite rolls back")
+StubProtocol.handler = { _ in (500, Data(#"{"code":"x","message":"تعذّر"}"#.utf8)) }
+let favouriteBefore = await libraryModel.stories.first(where: { $0.id == "a" })?.isFavorite ?? false
+if let target = await libraryModel.stories.first(where: { $0.id == "a" }) {
+    await libraryModel.toggleFavorite(target)
+}
+let favouriteAfter = await libraryModel.stories.first(where: { $0.id == "a" })?.isFavorite ?? false
+expectEqual("state restored", favouriteAfter, favouriteBefore)
 
 // ─────────────────────────────────────────────────────────────
 print("\n\(checks) checks")

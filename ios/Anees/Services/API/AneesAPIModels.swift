@@ -109,6 +109,25 @@ struct Story: Decodable, Sendable, Identifiable {
     var displayTitle: String {
         title?.isEmpty == false ? title! : "قصة بلا عنوان"
     }
+
+    /// Memberwise init so the client can build a modified copy for an
+    /// optimistic update. Declaring one on a `Decodable` struct suppresses the
+    /// synthesised memberwise initialiser, so it has to be written out.
+    init(
+        id: String, title: String?, content: String, topic: String?,
+        character: String?, level: String, vocabulary: [VocabularyItem],
+        isFavorite: Bool, createdAt: Date?
+    ) {
+        self.id = id
+        self.title = title
+        self.content = content
+        self.topic = topic
+        self.character = character
+        self.level = level
+        self.vocabulary = vocabulary
+        self.isFavorite = isFavorite
+        self.createdAt = createdAt
+    }
 }
 
 // MARK: - لعبة الكلمات
