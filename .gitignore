@@ -229,3 +229,6 @@ DerivedData/
 # Python venv (backend)
 .venv/
 venv/
+
+# Local config — contains project keys
+ios/Config/Secrets.xcconfig

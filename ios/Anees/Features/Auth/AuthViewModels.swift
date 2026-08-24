@@ -85,6 +85,10 @@ final class RegisterViewModel: FormViewModel {
     @Published var email = ""
     @Published var password = ""
     @Published var confirmation = ""
+    /// Set when Supabase accepted the signup but requires the emailed link to be
+    /// clicked before the account works. This is a success, not a failure, and
+    /// the view renders it as one.
+    @Published var awaitingEmailConfirmation = false
 
     private let session: AppSession
 
@@ -94,8 +98,19 @@ final class RegisterViewModel: FormViewModel {
 
     func register() async {
         guard validate() else { return }
-        await submit {
+
+        isSubmitting = true
+        formError = nil
+        defer { isSubmitting = false }
+
+        do {
             try await session.register(name: name, email: email, password: password)
+        } catch AuthError.emailConfirmationRequired {
+            awaitingEmailConfirmation = true
+        } catch let error as AuthError {
+            formError = error.errorDescription
+        } catch {
+            formError = AuthError.unknown("\(error)").errorDescription
         }
     }
 

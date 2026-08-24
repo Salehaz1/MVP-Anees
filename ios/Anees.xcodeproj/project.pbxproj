@@ -100,6 +100,7 @@
 		8D4FB48ED61B3D30E8E202B4 /* LearningModuleTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LearningModuleTests.swift; sourceTree = "<group>"; };
 		90039555683FE6EE0AA4745B /* AneesTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = AneesTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		A4119CA9AE5745CC405A2017 /* AppLocaleTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLocaleTests.swift; sourceTree = "<group>"; };
+		A7ECDC9C301C27178C1C6B8F /* Secrets.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Secrets.xcconfig; sourceTree = "<group>"; };
 		A9871EF2E93A09014667E7E9 /* RightToLeft.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RightToLeft.swift; sourceTree = "<group>"; };
 		AA438BAC4B7993F284D5381C /* AppCornerRadius.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppCornerRadius.swift; sourceTree = "<group>"; };
 		B0733EE7DB0C0798AD1C5A74 /* SplashView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SplashView.swift; sourceTree = "<group>"; };
@@ -160,6 +161,14 @@
 			path = Services;
 			sourceTree = "<group>";
 		};
+		4B0C7B580A144F80F45FE599 /* Config */ = {
+			isa = PBXGroup;
+			children = (
+				A7ECDC9C301C27178C1C6B8F /* Secrets.xcconfig */,
+			);
+			path = Config;
+			sourceTree = "<group>";
+		};
 		66F3CEB25EB36EAD23584741 /* Core */ = {
 			isa = PBXGroup;
 			children = (
@@ -175,6 +184,7 @@
 				AA2964D7769057C215025567 /* Anees */,
 				A0C369E6A5AD74C784192329 /* AneesTests */,
 				8F656DC39508AAEBFBF5C947 /* AneesUITests */,
+				4B0C7B580A144F80F45FE599 /* Config */,
 				414ECE76B0F47F4D9824A97D /* Products */,
 			);
 			sourceTree = "<group>";
@@ -462,6 +472,7 @@
 /* Begin XCBuildConfiguration section */
 		110BFAD325F23E7F7925BECE /* Debug */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = A7ECDC9C301C27178C1C6B8F /* Secrets.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;
@@ -594,6 +605,7 @@
 		};
 		C13A81F28D0757954BC68085 /* Release */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = A7ECDC9C301C27178C1C6B8F /* Secrets.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;

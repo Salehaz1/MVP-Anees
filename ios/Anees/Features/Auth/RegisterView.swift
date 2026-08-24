@@ -17,6 +17,32 @@ struct RegisterView: View {
                     subtitle: "لنبدأ رحلتنا مع أنيس"
                 ) { dismiss() }
 
+                if model.awaitingEmailConfirmation {
+                    confirmationPending
+                } else {
+                    form
+                }
+            }
+            .padding(AppSpacing.screenMargin)
+        }
+        .background(AppColors.background)
+        .scrollDismissesKeyboard(.interactively)
+    }
+
+    private var confirmationPending: some View {
+        VStack(alignment: .leading, spacing: AppSpacing.lg) {
+            FormBanner(
+                message: "أرسلنا رابط تأكيد إلى \(model.email). افتح الرابط لتفعيل الحساب، ثم عُد وسجّل الدخول.",
+                kind: .success
+            )
+
+            Button("العودة لتسجيل الدخول") { dismiss() }
+                .buttonStyle(.appPrimary)
+        }
+    }
+
+    private var form: some View {
+        VStack(alignment: .leading, spacing: AppSpacing.lg) {
                 VStack(spacing: AppSpacing.md) {
                     AppTextField(
                         placeholder: "الاسم الكامل",
@@ -67,10 +93,6 @@ struct RegisterView: View {
                         .foregroundStyle(AppColors.teal)
                 }
                 .frame(maxWidth: .infinity)
-            }
-            .padding(AppSpacing.screenMargin)
         }
-        .background(AppColors.background)
-        .scrollDismissesKeyboard(.interactively)
     }
 }
