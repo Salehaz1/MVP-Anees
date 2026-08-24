@@ -54,6 +54,20 @@ class Settings(BaseSettings):
     ai_model: str = "openai/gpt-oss-120b"
     ai_timeout_seconds: float = 30.0
 
+    # --- Pronunciation ------------------------------------------------------
+
+    # Loading the wav2vec2 verifier pulls ~360 MB and takes seconds. Off by
+    # default so a plain `uvicorn app.main:app` starts instantly for work on the
+    # other modules; the endpoint answers 503 and /ready says why.
+    pronunciation_model_enabled: bool = False
+
+    pronunciation_model_id: str = "masumtechnonext/wav2vec2-arabic-letter-verifier"
+
+    # Base URL for curated reference clips, once the licensing question in
+    # scripts/build-pronunciation-references.py is settled. Empty means the
+    # client falls back to on-device speech synthesis.
+    pronunciation_assets_url: str = ""
+
     # --- CORS ---------------------------------------------------------------
 
     # A native iOS app sends no Origin header, so it needs nothing here. This

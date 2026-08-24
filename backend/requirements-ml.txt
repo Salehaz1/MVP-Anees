@@ -1,33 +1,37 @@
 # Anees backend — machine learning dependencies.
 #
-# Split from requirements.txt because these are large, slow to install, and only
-# needed by the modules that use them. Install alongside the base file when
-# working on those phases:
+# Split from requirements.txt because these are large and only some phases need
+# them. Install alongside the base file when working on those modules:
 #
 #     pip install -r requirements.txt -r requirements-ml.txt
 #
-# Python version note: several of these do not yet ship wheels for 3.14. If
-# installation fails, create the backend venv with 3.12:
-#     python3.12 -m venv .venv
+# Verified on Python 3.14: torch, transformers, librosa, and soundfile all have
+# wheels and install cleanly. TensorFlow (Phase 10) has NOT been verified there;
+# if it fails, build the venv with 3.12.
 
-# --- Writing corrector, story generator, word game (Phases 8, 11, 12, 13) ---
-openai                # Groq via its OpenAI-compatible endpoint (spell_checker.py)
-langchain-groq        # StoryGenerator's ChatGroq (rag.py)
+# --- محسن النطق, Phase 9 — in use -------------------------------------------
+# The wav2vec2 letter verifier. ~360 MB on first load, cached afterwards.
+# Set PRONUNCIATION_MODEL_ENABLED=true to load it at startup; off by default so
+# work on the other modules does not pay the startup cost.
+torch
+transformers
+librosa
+soundfile
 
-# --- Story retrieval (Phase 12) ---
+# --- Not yet used -----------------------------------------------------------
+# Pulled in by the phase that needs them.
+
+# مصحح الكتابة / اصنع قصتك / لعبة الكلمات already run through ai_service over
+# plain httpx, so no vendor SDK is required for them.
+
+# Story retrieval (Phase 12)
 chromadb
 rank-bm25
 sentence-transformers
 pandas
 numpy
 
-# --- Handwriting evaluator (Phase 10) ---
+# مقيم الخط (Phase 10)
 opencv-python
 tensorflow
 scikit-learn
-
-# --- Pronunciation evaluator (Phase 9) ---
-transformers
-librosa
-soundfile
-torch

@@ -47,7 +47,19 @@ async def ready(request: Request) -> ReadinessResponse:
     missing = settings.missing_secrets()
     checks["configuration"] = "ok" if not missing else "incomplete"
 
-    overall = "ok" if all(v == "ok" for v in checks.values()) else "degraded"
+    # Reported but not counted against readiness: the other thirteen endpoints
+    # work fine without it, so an unloaded model is a degraded feature rather
+    # than an unready service.
+    model = getattr(request.app.state, "pronunciation", None)
+    if not settings.pronunciation_model_enabled:
+        checks["pronunciation_model"] = "disabled"
+    elif model is not None and model.is_ready:
+        checks["pronunciation_model"] = "ok"
+    else:
+        checks["pronunciation_model"] = "unavailable"
+
+    required = {k: v for k, v in checks.items() if k != "pronunciation_model"}
+    overall = "ok" if all(v == "ok" for v in required.values()) else "degraded"
 
     return ReadinessResponse(
         status=overall,
