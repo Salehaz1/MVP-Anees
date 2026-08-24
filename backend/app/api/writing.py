@@ -1,17 +1,14 @@
-"""مصحح الكتابة — Arabic writing corrector.
-
-Contract is fixed here in Phase 6 so the iOS client can be built against it.
-The implementation lands in Phase 8, wrapping the existing `src/spell_checker.py`.
-"""
+"""مصحح الكتابة — Arabic writing corrector."""
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from pydantic import Field
 
-from app.core.errors import NotImplementedYetError
 from app.core.security import CurrentUser, current_user
 from app.models import AneesModel, ChildScopedRequest
+from app.services.base import service_context
+from app.services.writing_service import WritingService
 
 router = APIRouter(prefix="/writing", tags=["writing"])
 
@@ -45,7 +42,29 @@ class WritingCheckResponse(AneesModel):
 
 @router.post("/check", response_model=WritingCheckResponse, summary="Correct Arabic writing")
 async def check_writing(
+    request: Request,
     payload: WritingCheckRequest,
     user: CurrentUser = Depends(current_user),
 ) -> WritingCheckResponse:
-    raise NotImplementedYetError()
+    """Corrects a child's sentence and records the attempt.
+
+    Ownership of `child_id` is checked inside the service before anything else
+    happens — it arrives from the client and is untrusted.
+    """
+    service = WritingService(service_context(request, user))
+    result = await service.check(payload.child_id, payload.text)
+
+    return WritingCheckResponse(
+        original_text=result.original_text,
+        corrected_text=result.corrected_text,
+        errors=[
+            WritingError(
+                word=item.word,
+                correction=item.correction,
+                explanation=item.explanation,
+            )
+            for item in result.errors
+        ],
+        score=result.score,
+        feedback=result.feedback,
+    )
