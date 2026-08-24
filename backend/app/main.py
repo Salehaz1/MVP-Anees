@@ -7,6 +7,7 @@ directly — in particular it never reaches the LLM, so provider keys stay here.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from contextlib import asynccontextmanager
 from typing import AsyncIterator
@@ -26,6 +27,7 @@ from app.core.errors import (
 )
 from app.ai.provider import GroqProvider, ScriptedProvider
 from app.core.supabase import SupabaseREST
+from app.ml.pronunciation import PronunciationModel
 from app.services.ai_service import AIService
 
 logging.basicConfig(
@@ -67,6 +69,28 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.ai = AIService(
             provider, timeout_seconds=settings.ai_timeout_seconds
         )
+
+        # Loaded here rather than on first request: the download is ~360 MB and
+        # the initialisation is seconds of blocking work, which inside a request
+        # would stall every other request on this worker.
+        app.state.pronunciation = PronunciationModel(
+            model_id=settings.pronunciation_model_id
+        )
+        app.state.pronunciation_assets = settings.pronunciation_assets_url or None
+
+        if settings.pronunciation_model_enabled:
+            try:
+                await asyncio.to_thread(app.state.pronunciation.load)
+            except Exception:
+                # A model that will not load must not stop the other thirteen
+                # endpoints from serving. The pronunciation route answers 503
+                # and /ready reports it.
+                logger.exception("pronunciation model failed to load")
+        else:
+            logger.info(
+                "pronunciation model disabled "
+                "(set PRONUNCIATION_MODEL_ENABLED=true to load it)"
+            )
 
         missing = settings.missing_secrets()
         if missing:
