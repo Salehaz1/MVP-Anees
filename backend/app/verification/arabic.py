@@ -11,7 +11,23 @@ from __future__ import annotations
 
 import re
 
-DIACRITICS = re.compile(r"[ً-ْٰـ]")
+# Tanwīn — fatḥatān, ḍammatān, kasratān. Held apart from the rest of the marks
+# because tanwīn nasb is one of the five error categories the corrector teaches
+# ("جدًا" not "جدا"). Stripping it before comparing a correction to the original
+# makes every tanwīn fix look like no change at all, and the correction is
+# silently discarded.
+TANWIN = re.compile(r"[\u064B-\u064D]")
+
+# Vocalisation marks and the tatwīl elongation character. These are decoration
+# on a child's writing, never the thing being corrected, so they are always
+# safe to remove before comparing.
+HARAKAT = re.compile(r"[\u064E-\u0652\u0670\u0640]")
+
+# Everything above, for the word-identity comparison where none of it matters.
+DIACRITICS = re.compile(r"[\u064B-\u0652\u0670\u0640]")
+
+# The Arabic Unicode block, used to tell Arabic letters from Latin ones.
+ARABIC_LETTER_RANGE = ("؀", "ۿ")
 
 # Punctuation, Arabic and Latin.
 PUNCTUATION = re.compile(r"[،؛؟٫٬!.,:;?\"'()\[\]{}«»…\-—_/\\]")
@@ -28,7 +44,7 @@ def light_normalize(text: str) -> str:
     "الى" with "إلى" through it reports them identical — which would classify
     every real correction the app makes as a no-op change and discard it.
     """
-    return DIACRITICS.sub("", text).strip()
+    return HARAKAT.sub("", text).strip()
 
 
 def normalize(text: str) -> str:

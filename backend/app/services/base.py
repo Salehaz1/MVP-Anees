@@ -53,3 +53,17 @@ class ServiceContext:
         it.
         """
         return await assert_owns_child(self.db, child_id)
+
+
+def service_context(request, user: CurrentUser) -> ServiceContext:
+    """Builds a `ServiceContext` from the request.
+
+    The Supabase client and the AI gateway are created once at startup and held
+    on `app.state`; this binds them to the caller for a single request.
+    """
+    return ServiceContext(
+        user=user,
+        settings=request.app.state.settings,
+        supabase=request.app.state.supabase,
+        ai=request.app.state.ai,
+    )
