@@ -29,6 +29,7 @@ from app.ai.provider import GroqProvider, ScriptedProvider
 from app.core.supabase import SupabaseREST
 from app.ml.handwriting import HandwritingModel
 from app.ml.retrieval import SearchMode, StoryRetriever
+from app.services.game_service import WordBank
 from app.ml.pronunciation import PronunciationModel
 from app.services.ai_service import AIService
 
@@ -113,6 +114,13 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             await asyncio.to_thread(app.state.retriever.load)
         except Exception:
             logger.exception("story retriever failed to load")
+
+        # 100 rows of CSV. Always loaded.
+        app.state.word_bank = WordBank()
+        try:
+            await asyncio.to_thread(app.state.word_bank.load)
+        except Exception:
+            logger.exception("word bank failed to load")
 
         missing = settings.missing_secrets()
         if missing:

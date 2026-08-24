@@ -371,5 +371,55 @@ begin
     raise notice 'pass  account deletion cascades cleanly through every table';
 end $$;
 
+-- ----------------------------------------------------------------------------
+--  Shared word-game question bank
+-- ----------------------------------------------------------------------------
+--  Reference content, not child data: readable by any signed-in user, written
+--  only by the service role.
+
+insert into word_game_questions (word, meaning, question, correct_answer, wrong_answers)
+values ('شجاع', 'قوي القلب', 'ما معنى كلمة تصف من لا يخاف؟', 'شجاع',
+        array['خائف', 'حزين', 'غاضب']);
+
+begin;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', true);
+
+do $$
+declare n int;
+begin
+    select count(*) into n from word_game_questions;
+    assert n = 1, format('question bank should be readable, saw %s', n);
+
+    begin
+        insert into word_game_questions (word, meaning, question, correct_answer, wrong_answers)
+        values ('x', 'y', 'z', 'a', array['b','c','d']);
+        assert false, 'FAIL: a client can write to the shared question bank';
+    exception when insufficient_privilege then
+        raise notice 'pass  question bank readable but not writable by clients';
+    end;
+end $$;
+commit;
+
+do $$
+begin
+    begin
+        insert into word_game_questions (word, meaning, question, correct_answer, wrong_answers)
+        values ('كريم', 'جواد', 'س؟', 'كريم', array['بخيل', 'قاسٍ']);
+        assert false, 'FAIL: accepted a question without three distractors';
+    exception when check_violation then
+        raise notice 'pass  question bank requires exactly three distractors';
+    end;
+
+    begin
+        insert into word_game_questions (word, meaning, question, correct_answer, wrong_answers)
+        values ('شجاع', 'قوي القلب', 'ما معنى كلمة تصف من لا يخاف؟', 'شجاع',
+                array['خائف', 'حزين', 'غاضب']);
+        assert false, 'FAIL: accepted a duplicate phrasing for the same word';
+    exception when unique_violation then
+        raise notice 'pass  the same phrasing is not stored twice for a word';
+    end;
+end $$;
+
 \echo ''
 \echo 'PASS — all RLS, constraint, and trigger checks passed.'

@@ -1,22 +1,428 @@
-"""game service — Phase 6 placeholder.
+"""لعبة الكلمات — the Arabic word game.
 
-The endpoint contract is fixed; the implementation lands in its own phase and
-will wrap the existing Python rather than reimplement it. See
-docs/project-audit.md for what already exists and is reusable.
+Wraps `src/aneeswordgame.py`. Reused verbatim: the question rules, the
+self-check block, the distractor rules with their تعاون worked example, and the
+gender-agreement lookup table.
+
+Two things changed, both forced by cost.
+
+**One model call per question instead of four.** The original generates the
+question, then the distractors, then verifies the options, then sometimes
+regenerates the rejected ones. At ten questions that is forty round trips at the
+moment a child presses start, and Groq's free tier returns 429 after a handful.
+The question and its distractors are requested together and verified locally.
+
+**Questions are cached.** The word bank is 100 fixed curated words, so a
+question generated for شجاع serves every child who ever meets that word.
+Generation becomes a one-time cost per word instead of a per-game one.
+
+The verification the original spends a model call on is done locally by
+`verify_question`, which already catches every case that pass was looking for:
+the answer leaking into the question, the answer repeated among the distractors,
+duplicates, and the wrong count.
 """
 
 from __future__ import annotations
 
+import asyncio
+import csv
+import logging
+import pathlib
+import random
+from dataclasses import dataclass, field
+
+from pydantic import BaseModel, Field
+
+from app.core.errors import NotFoundError, UpstreamError, ValidationError
+from app.models.common import ActivityKind
+from app.prompts.game import (
+    GAME_SYSTEM_PROMPT,
+    fix_gender_agreement,
+    question_prompt,
+)
 from app.services.base import ServiceContext
+from app.verification.arabic import normalize
+from app.verification.grounding import verify_question
+
+logger = logging.getLogger(__name__)
+
+REPO_ROOT = pathlib.Path(__file__).resolve().parents[3]
+WORD_BANK_PATH = REPO_ROOT / "datasets" / "Anees_Curated_Word_Bank.csv"
+
+DEFAULT_QUESTION_COUNT = 10
+MAX_QUESTION_COUNT = 20
+POINTS_PER_CORRECT = 10
+
+# How many questions to generate in one go when the cache is short. Bounded
+# because each is a model call and a child is waiting; the rest of the round is
+# filled from cache.
+MAX_GENERATED_PER_ROUND = 3
+
+
+@dataclass(frozen=True, slots=True)
+class WordEntry:
+    word: str
+    meaning: str
+    source: str = ""
+
+
+class WordBank:
+    """The 100 curated words, loaded once.
+
+    Read with `utf-8-sig`: the file carries a BOM, which without it becomes part
+    of the first column name and makes the lookup silently fail.
+    """
+
+    def __init__(self, path: pathlib.Path | None = None) -> None:
+        self._path = path or WORD_BANK_PATH
+        self._entries: list[WordEntry] = []
+
+    @property
+    def is_ready(self) -> bool:
+        return bool(self._entries)
+
+    def __len__(self) -> int:
+        return len(self._entries)
+
+    def load(self) -> None:
+        if self._entries:
+            return
+        if not self._path.exists():
+            raise FileNotFoundError(f"word bank not found: {self._path}")
+
+        with open(self._path, encoding="utf-8-sig", newline="") as handle:
+            for row in csv.DictReader(handle):
+                word = (row.get("الكلمة") or "").strip()
+                meaning = (row.get("المعنى المرجعي") or "").strip()
+                if word and meaning:
+                    self._entries.append(
+                        WordEntry(word, meaning, (row.get("مصدر المعنى") or "").strip())
+                    )
+
+        if not self._entries:
+            raise ValueError("word bank is empty")
+        logger.info("word bank loaded (%s words)", len(self._entries))
+
+    def sample(self, count: int) -> list[WordEntry]:
+        return random.sample(self._entries, min(count, len(self._entries)))
+
+    def find(self, word: str) -> WordEntry | None:
+        target = normalize(word)
+        return next((e for e in self._entries if normalize(e.word) == target), None)
+
+
+class GeneratedQuestion(BaseModel):
+    question: str = ""
+    distractors: list[str] = Field(default_factory=list)
+
+
+@dataclass(frozen=True, slots=True)
+class GameQuestion:
+    """One question as the child sees it. No answer key."""
+
+    id: str
+    question: str
+    options: list[str]
+
+
+@dataclass(frozen=True, slots=True)
+class GameSession:
+    session_id: str
+    questions: list[GameQuestion]
+
+
+@dataclass(frozen=True, slots=True)
+class AnswerOutcome:
+    is_correct: bool
+    correct_answer: str
+    points_awarded: int
+
+
+@dataclass(frozen=True, slots=True)
+class GameSummary:
+    session_id: str
+    questions_total: int
+    questions_correct: int
+    score: int
+    accuracy: int
+    feedback: str
+    achievements_unlocked: list[str] = field(default_factory=list)
 
 
 class GameService:
-    """Wraps `src/aneeswordgame.py`'s `AneesWordGame` (Phase 13).
+    """Runs a round of لعبة الكلمات."""
 
-    Generates a question, distractors, and a verification pass that rejects
-    options which leak the answer. The correct answer stays server-side — the
-    API returns only shuffled options.
-    """
-
-    def __init__(self, context: ServiceContext) -> None:
+    def __init__(self, context: ServiceContext, word_bank: WordBank) -> None:
         self.context = context
+        self.word_bank = word_bank
+
+    # -- Starting a round ----------------------------------------------------
+
+    async def start(self, child_id: str, question_count: int = DEFAULT_QUESTION_COUNT) -> GameSession:
+        await self.context.owned_child(child_id)
+
+        if not self.word_bank.is_ready:
+            raise UpstreamError("اللعبة غير متاحة حاليًا", code="word_bank_unavailable")
+
+        count = max(1, min(question_count, MAX_QUESTION_COUNT))
+        prepared = await self._collect_questions(count)
+
+        if len(prepared) < 1:
+            raise UpstreamError("لم نتمكن من تجهيز الأسئلة", code="no_questions")
+
+        session_id = await self._open_session(child_id, len(prepared))
+        await self._record_answers_scaffold(session_id, prepared)
+
+        return GameSession(
+            session_id=session_id,
+            questions=[self._present(row) for row in prepared],
+        )
+
+    async def _collect_questions(self, count: int) -> list[dict]:
+        """Fills a round from the cache, generating only what is missing."""
+        cached = await self._read_cache(limit=count * 3)
+        random.shuffle(cached)
+
+        chosen: list[dict] = []
+        used_words: set[str] = set()
+        for row in cached:
+            if row["word"] in used_words:
+                continue
+            chosen.append(row)
+            used_words.add(row["word"])
+            if len(chosen) == count:
+                return chosen
+
+        # Cache short. Generate a bounded number rather than making the child
+        # wait on a full round of model calls.
+        shortfall = min(count - len(chosen), MAX_GENERATED_PER_ROUND)
+        if shortfall > 0:
+            candidates = [
+                entry for entry in self.word_bank.sample(shortfall * 4)
+                if entry.word not in used_words
+            ][:shortfall]
+
+            generated = await asyncio.gather(
+                *(self._generate(entry) for entry in candidates),
+                return_exceptions=True,
+            )
+            for result in generated:
+                if isinstance(result, dict):
+                    chosen.append(result)
+                elif isinstance(result, Exception):
+                    logger.info("question generation failed: %s", type(result).__name__)
+
+        return chosen
+
+    async def _generate(self, entry: WordEntry) -> dict | None:
+        """Generates and caches one question."""
+        payload, _ = await self.context.ai.complete_structured(
+            GeneratedQuestion,
+            system=GAME_SYSTEM_PROMPT,
+            user_content=question_prompt(entry.word, entry.meaning),
+            actor_key=self.context.actor_key,
+            temperature=0.3,
+            max_tokens=800,
+            # Server-authored from a curated word bank, not child input.
+            screen_input=False,
+        )
+
+        question = fix_gender_agreement(payload.question.strip())
+        distractors = [d.strip() for d in payload.distractors if d.strip()]
+
+        verdict = verify_question(question, entry.word, distractors)
+        if not verdict.ok:
+            # Same checks the original spends a model call on: the answer
+            # leaking into the question, the answer repeated among the
+            # distractors, duplicates, wrong count.
+            logger.info(
+                "rejected generated question for %s: %s",
+                entry.word, ",".join(verdict.reasons),
+            )
+            return None
+
+        # A distractor of more than one word breaks the layout and, per the
+        # original's "مهم جدًا" rule, reads as a phrase rather than a choice.
+        if any(" " in distractor for distractor in distractors):
+            logger.info("rejected question for %s: multi-word distractor", entry.word)
+            return None
+
+        row = {
+            "word": entry.word,
+            "meaning": entry.meaning,
+            "question": question,
+            "correct_answer": entry.word,
+            "wrong_answers": distractors,
+        }
+        await self._write_cache(row)
+        return row
+
+    # -- Answering -----------------------------------------------------------
+
+    async def answer(
+        self, session_id: str, question_id: str, selected: str
+    ) -> AnswerOutcome:
+        """Grades one answer against what the server stored."""
+        rows = await self.context.db.select(
+            "game_answers",
+            filters={"id": f"eq.{question_id}", "session_id": f"eq.{session_id}"},
+            limit=1,
+        )
+        if not rows:
+            raise NotFoundError("لم نجد هذا السؤال")
+
+        stored = rows[0]
+        # Compared on normalised text so a child is not marked wrong for a
+        # hamza the option list itself rendered differently.
+        is_correct = normalize(selected.strip()) == normalize(stored["correct_answer"])
+
+        await self.context.db.update(
+            "game_answers",
+            filters={"id": f"eq.{question_id}"},
+            payload={"selected_answer": selected.strip(), "is_correct": is_correct},
+        )
+
+        return AnswerOutcome(
+            is_correct=is_correct,
+            correct_answer=stored["correct_answer"],
+            points_awarded=POINTS_PER_CORRECT if is_correct else 0,
+        )
+
+    # -- Finishing -----------------------------------------------------------
+
+    async def complete(
+        self, session_id: str, *, duration_seconds: int | None = None
+    ) -> GameSummary:
+        rows = await self.context.db.select(
+            "game_answers", filters={"session_id": f"eq.{session_id}"}
+        )
+        if not rows:
+            raise NotFoundError("لم نجد هذه الجولة")
+
+        sessions = await self.context.db.select(
+            "game_sessions", filters={"id": f"eq.{session_id}"}, limit=1
+        )
+        if not sessions:
+            raise NotFoundError("لم نجد هذه الجولة")
+        child_id = sessions[0]["child_id"]
+
+        total = len(rows)
+        # Scored from what the server recorded per answer, never from a total
+        # the client reports.
+        correct = sum(1 for row in rows if row.get("is_correct"))
+        score = correct * POINTS_PER_CORRECT
+        accuracy = round(correct / total * 100) if total else 0
+
+        await self.context.db.update(
+            "game_sessions",
+            filters={"id": f"eq.{session_id}"},
+            payload={
+                "questions_total": total,
+                "questions_correct": correct,
+                "score": score,
+                "duration_seconds": duration_seconds,
+                "completed_at": "now()",
+            },
+        )
+        await self._record_activity(child_id, score)
+
+        return GameSummary(
+            session_id=session_id,
+            questions_total=total,
+            questions_correct=correct,
+            score=score,
+            accuracy=accuracy,
+            feedback=self._feedback(accuracy),
+        )
+
+    @staticmethod
+    def _feedback(accuracy: int) -> str:
+        if accuracy >= 90:
+            return "رائع! أنت بطل الكلمات 🏆"
+        if accuracy >= 60:
+            return f"أحسنت! أصبت {accuracy}% من الأسئلة 👏"
+        return "كل محاولة تعلّمك كلمة جديدة! جرّب جولة أخرى 🌱"
+
+    # -- Storage -------------------------------------------------------------
+
+    @staticmethod
+    def _present(row: dict) -> GameQuestion:
+        """Shapes a question for the client — options only, no key.
+
+        Shuffled deterministically per row id so the ordering is stable if the
+        child returns to a question, while never leaving the answer in a fixed
+        position.
+        """
+        options = [row["correct_answer"], *row["wrong_answers"]]
+        random.Random(str(row.get("id", row["question"]))).shuffle(options)
+        return GameQuestion(
+            id=str(row.get("id", "")), question=row["question"], options=options
+        )
+
+    async def _read_cache(self, *, limit: int) -> list[dict]:
+        try:
+            return await self.context.db.select("word_game_questions", limit=limit)
+        except Exception:
+            logger.warning("question cache unreadable", exc_info=True)
+            return []
+
+    async def _write_cache(self, row: dict) -> None:
+        """Writes to the shared bank with the service role.
+
+        This is reference content owned by no child, and clients deliberately
+        have no insert policy on the table — so the write needs the role that
+        bypasses RLS. A failure here is not fatal: the question still works for
+        this round, it just is not reused.
+        """
+        try:
+            await self.context.supabase.as_service().insert("word_game_questions", row)
+        except Exception:
+            logger.info("could not cache generated question", exc_info=True)
+
+    async def _open_session(self, child_id: str, total: int) -> str:
+        rows = await self.context.db.insert(
+            "game_sessions", {"child_id": child_id, "questions_total": total}
+        )
+        if not rows:
+            raise UpstreamError("تعذّر بدء الجولة", code="session_not_started")
+        return rows[0]["id"]
+
+    async def _record_answers_scaffold(self, session_id: str, prepared: list[dict]) -> None:
+        """Writes one unanswered row per question.
+
+        The answer key lands here, server-side, at the moment the round starts.
+        That is what lets grading compare against something the client never
+        saw, and it gives every question a stable id to answer against.
+        """
+        rows = await self.context.db.insert(
+            "game_answers",
+            [
+                {
+                    "session_id": session_id,
+                    "word": row["word"],
+                    "question": row["question"],
+                    "correct_answer": row["correct_answer"],
+                    "is_correct": False,
+                    "position": index,
+                }
+                for index, row in enumerate(prepared)
+            ],
+        )
+        for prepared_row, stored in zip(prepared, rows):
+            prepared_row["id"] = stored["id"]
+
+    async def _record_activity(self, child_id: str, score: int) -> None:
+        try:
+            await self.context.supabase.request(
+                "POST",
+                "rpc/touch_child_activity",
+                token=self.context.user.token,
+                json={
+                    "target_child": child_id,
+                    "kind": ActivityKind.GAME.value,
+                    "earned_points": max(5, score // 2),
+                    "spent_minutes": 3,
+                },
+            )
+        except Exception:
+            logger.warning("failed to record game activity", exc_info=True)
