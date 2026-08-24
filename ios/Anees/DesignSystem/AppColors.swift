@@ -1,9 +1,9 @@
 import SwiftUI
 
-/// Anees brand palette.
+/// Anees brand palette, sampled from the Anees logo and the approved UI mockups.
 ///
 /// Design decision: Anees commits to a single warm, light appearance. The cream
-/// ground and coral mascot *are* the brand — a dark inversion would read as a
+/// ground and coral owl *are* the brand — a dark inversion would read as a
 /// different product, and the audience (children, 6–11) uses the app in
 /// supervised, well-lit settings. Dark-mode adaptation is deliberately out of
 /// scope; revisit in Phase 18 only if user testing asks for it.
@@ -12,72 +12,111 @@ import SwiftUI
 enum AppColors {
 
     // MARK: - Brand
+    //
+    // Coral is the owl's outline and every primary action. Teal is the owl's
+    // wing and the tagline. Mint is the soft blob behind the mascot, and it
+    // carries into card and section backgrounds.
 
-    /// Primary action colour, taken from the owl mascot's body.
-    static let coral = Color(hex: 0xFF7A59)
-    /// Pressed/active state for coral surfaces.
-    static let coralDeep = Color(hex: 0xE85D3D)
-    /// Tinted background for coral-themed cards and badges.
-    static let coralSoft = Color(hex: 0xFFE4DC)
+    /// Primary action colour — buttons, active states, the wordmark.
+    static let coral = Color(hex: 0xEE6C4D)
+    /// Pressed state for coral surfaces.
+    static let coralDeep = Color(hex: 0xD65A3C)
+    /// Tinted background for coral badges and highlights.
+    static let coralSoft = Color(hex: 0xFDE6DE)
 
-    /// Secondary action colour, from the mascot's supporting accents.
-    static let teal = Color(hex: 0x2EC4B6)
-    /// Pressed/active state for teal surfaces.
-    static let tealDeep = Color(hex: 0x1B9C90)
-    /// Tinted background for teal-themed cards and badges.
-    static let tealSoft = Color(hex: 0xD6F5F1)
+    /// Secondary brand colour — the owl's wing, tagline text, teal accents.
+    static let teal = Color(hex: 0x2A8C7C)
+    /// Pressed state for teal surfaces.
+    static let tealDeep = Color(hex: 0x1F6E61)
+    /// Tinted background for teal-themed surfaces.
+    static let tealSoft = Color(hex: 0xDDF0E7)
+
+    /// The pale sage behind the mascot. Used for calm, non-actionable panels
+    /// such as the daily-tip card.
+    static let mint = Color(hex: 0xD5E9DF)
+
+    /// The gold star in the logo — points, streaks, rewards.
+    static let amber = Color(hex: 0xF5A623)
+    static let amberSoft = Color(hex: 0xFDF2D5)
 
     // MARK: - Surfaces
 
-    /// App-wide page background.
-    static let background = Color(hex: 0xFFF8F0)
-    /// Alternate ground for grouped sections that need separation from `background`.
-    static let backgroundAlt = Color(hex: 0xFDF0E3)
+    /// App-wide page background — the warm cream of the logo's ground.
+    static let background = Color(hex: 0xFDF8F3)
+    /// Alternate ground for grouped sections needing separation from `background`.
+    static let backgroundAlt = Color(hex: 0xFBF1E8)
     /// Card and sheet fill.
     static let surface = Color.white
-    /// Hairline dividers and card borders.
-    static let border = Color(hex: 0xEFE2D6)
+    /// Hairline dividers, card borders, text-field outlines.
+    static let border = Color(hex: 0xF0E4DA)
 
     // MARK: - Text
 
-    /// Headings and body copy.
-    static let ink = Color(hex: 0x3D3436)
-    /// Supporting copy, subtitles, captions.
-    static let inkSoft = Color(hex: 0x7A6C6F)
+    /// Headings and body copy — a warm near-black, never pure #000 on cream.
+    static let ink = Color(hex: 0x3A3335)
+    /// Subtitles, secondary descriptions, inactive tabs.
+    static let inkSoft = Color(hex: 0x8A7F7B)
     /// Placeholders and disabled labels.
-    static let inkFaint = Color(hex: 0xA89A9D)
+    static let inkFaint = Color(hex: 0xB5AAA6)
     /// Text drawn on top of coral/teal fills.
     static let onBrand = Color.white
 
     // MARK: - Semantic
 
-    /// Correct answers, completed goals.
-    static let success = Color(hex: 0x6BBF59)
-    static let successSoft = Color(hex: 0xE3F5DE)
-    /// Streaks, points, "try again" prompts — encouraging, never alarming.
-    static let warning = Color(hex: 0xFFB84D)
-    static let warningSoft = Color(hex: 0xFFF0D6)
-    /// Reserved for genuine failures (network, permissions) — not for wrong answers.
-    /// Children see `warning` for mistakes, so errors stay non-punitive.
-    static let error = Color(hex: 0xE05252)
-    static let errorSoft = Color(hex: 0xFBE2E2)
+    /// Correct answers, completed goals. A muted sage rather than a vivid green,
+    /// to sit comfortably beside the mint brand tones.
+    static let success = Color(hex: 0x6BAF7F)
+    static let successSoft = Color(hex: 0xE2F0E6)
 
-    // MARK: - Module accents
+    /// Streaks, points, gentle "try again" prompts — encouraging, never alarming.
+    static let warning = Color(hex: 0xF5A623)
+    static let warningSoft = Color(hex: 0xFDF2D5)
+
+    /// Reserved for genuine failures — network, permissions, invalid input.
+    /// A child who gets an answer wrong sees `warning`, never this. Mistakes in
+    /// Anees are never rendered in alarm red.
+    static let error = Color(hex: 0xD9534F)
+    static let errorSoft = Color(hex: 0xFAE3E2)
+
+    // MARK: - Learning module palettes
     //
-    // Each of the six learning modules owns one accent so a child can recognise
-    // an activity by colour before they can reliably read its label.
+    // Each module owns a pastel card fill plus a saturated icon tint drawn from
+    // the same hue. A child who cannot yet read the label still recognises an
+    // activity by its colour. Fills stay pale so the cream page still reads as
+    // the ground and the cards as objects resting on it.
 
-    static let readingAccent = Color(hex: 0x5B8DEF)   // رفيق القراءة
-    static let writingAccent = Color(hex: 0xFF7A59)   // مصحح الكتابة
-    static let pronunciationAccent = Color(hex: 0x2EC4B6) // محسن النطق
-    static let handwritingAccent = Color(hex: 0xA97BEA)   // مقيم الخط
-    static let gameAccent = Color(hex: 0xFFB84D)      // لعبة الكلمات
-    static let storyAccent = Color(hex: 0xEE6FA3)     // اصنع قصتك
+    /// رفيق القراءة
+    static let readingFill = Color(hex: 0xDDF0E7)
+    static let readingAccent = Color(hex: 0x2A8C7C)
+
+    /// مصحح الكتابة
+    static let writingFill = Color(hex: 0xFDF2D5)
+    static let writingAccent = Color(hex: 0xE09B2D)
+
+    /// محسن النطق
+    static let pronunciationFill = Color(hex: 0xDCEBF2)
+    static let pronunciationAccent = Color(hex: 0x3E8CA8)
+
+    /// مقيم الخط
+    static let handwritingFill = Color(hex: 0xFCE7DA)
+    static let handwritingAccent = Color(hex: 0xD97A4E)
+
+    /// لعبة الكلمات
+    static let gameFill = Color(hex: 0xFBE1E1)
+    static let gameAccent = Color(hex: 0xD9645F)
+
+    /// اصنع قصتك
+    static let storyFill = Color(hex: 0xF0E4F8)
+    static let storyAccent = Color(hex: 0x9B6FC4)
+
+    /// صديقي الصوتي and any other not-yet-available module.
+    static let lockedFill = Color(hex: 0xEFECE8)
+    static let lockedAccent = Color(hex: 0xA69E98)
 }
 
 extension Color {
-    /// Builds a colour from a 24-bit RGB literal, e.g. `Color(hex: 0xFF7A59)`.
-    /// Kept fileprivate-ish by convention: use `AppColors`, not this, in views.
+    /// Builds a colour from a 24-bit RGB literal, e.g. `Color(hex: 0xEE6C4D)`.
+    /// Use `AppColors` in views, not this initialiser directly.
     init(hex: UInt32) {
         self.init(
             .sRGB,

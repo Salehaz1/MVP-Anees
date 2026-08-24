@@ -18,6 +18,7 @@
 		AB4E75C4686DF514453FAC10 /* AneesUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA24C5077DDAC3328EEDE251 /* AneesUITests.swift */; };
 		C0CBEC1F4D421F4EC8A8FD2B /* AneesApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7AFE278564CB8826A1823DF2 /* AneesApp.swift */; };
 		C5DBCE846B8E2A34D6F893B2 /* AppColors.swift in Sources */ = {isa = PBXBuildFile; fileRef = 386029DBCC17A740E34E7F4B /* AppColors.swift */; };
+		CC042C5354B967099F4C5275 /* AppControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 395F4E457FE3947BC57E8565 /* AppControls.swift */; };
 		DD4C3FF7784257910DFAB78D /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 741552577FD199BE8FDC454F /* ContentView.swift */; };
 		E86805C777F4F7F0E7A4E2F9 /* AppCards.swift in Sources */ = {isa = PBXBuildFile; fileRef = 316E837B620C61B4591B8140 /* AppCards.swift */; };
 /* End PBXBuildFile section */
@@ -44,6 +45,7 @@
 		316E837B620C61B4591B8140 /* AppCards.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppCards.swift; sourceTree = "<group>"; };
 		386029DBCC17A740E34E7F4B /* AppColors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppColors.swift; sourceTree = "<group>"; };
 		39023E5D4E733E0AC6962ADD /* AppSpacing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSpacing.swift; sourceTree = "<group>"; };
+		395F4E457FE3947BC57E8565 /* AppControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppControls.swift; sourceTree = "<group>"; };
 		3BCE735ACDE1EB1CF75E11B9 /* Anees.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Anees.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		484AE741287E468AD5C02A4C /* AppTypography.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppTypography.swift; sourceTree = "<group>"; };
 		5BC4A1E8C4DCB50E407E30D4 /* AppIcons.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppIcons.swift; sourceTree = "<group>"; };
@@ -113,6 +115,7 @@
 				1F18DC8834A341190B620F76 /* AppButtons.swift */,
 				316E837B620C61B4591B8140 /* AppCards.swift */,
 				386029DBCC17A740E34E7F4B /* AppColors.swift */,
+				395F4E457FE3947BC57E8565 /* AppControls.swift */,
 				AA438BAC4B7993F284D5381C /* AppCornerRadius.swift */,
 				5BC4A1E8C4DCB50E407E30D4 /* AppIcons.swift */,
 				662AE24E1965E204036B1614 /* AppShadows.swift */,
@@ -246,6 +249,7 @@
 				58405CEC0036E2A18A601568 /* AppButtons.swift in Sources */,
 				E86805C777F4F7F0E7A4E2F9 /* AppCards.swift in Sources */,
 				C5DBCE846B8E2A34D6F893B2 /* AppColors.swift in Sources */,
+				CC042C5354B967099F4C5275 /* AppControls.swift in Sources */,
 				A057EEEC2000F102A2A1D4B7 /* AppCornerRadius.swift in Sources */,
 				158E7FF6179F2E4A643BC9CE /* AppIcons.swift in Sources */,
 				97D1DECEE1FD53E918F842E7 /* AppShadows.swift in Sources */,

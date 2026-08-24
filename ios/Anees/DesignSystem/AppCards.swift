@@ -2,7 +2,7 @@ import SwiftUI
 
 // MARK: - Base card
 
-/// The standard Anees surface: white fill, heavy rounding, warm shadow.
+/// The standard Anees surface: rounded, softly shadowed, resting on the cream page.
 struct CardModifier: ViewModifier {
     var padding: CGFloat = AppSpacing.md
     var cornerRadius: CGFloat = AppCornerRadius.lg
@@ -37,56 +37,161 @@ extension View {
     }
 }
 
+// MARK: - Learning modules
+
+/// The six learning modules, plus the future voice buddy.
+///
+/// Modelling these as a type rather than loose strings means a module's colour,
+/// icon, and label can never drift apart across the home grid, the parent
+/// dashboard, and the progress screens.
+enum LearningModule: String, CaseIterable, Identifiable {
+    case reading
+    case writing
+    case pronunciation
+    case handwriting
+    case game
+    case story
+    case voiceBuddy
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .reading: return "رفيق القراءة"
+        case .writing: return "مصحح الكتابة"
+        case .pronunciation: return "محسن النطق"
+        case .handwriting: return "مقيم الخط"
+        case .game: return "لعبة الكلمات"
+        case .story: return "اصنع قصتك"
+        case .voiceBuddy: return "صديقي الصوتي"
+        }
+    }
+
+    var subtitle: String {
+        switch self {
+        case .reading: return "اقرأ وافهم"
+        case .writing: return "حسّن إملاءك"
+        case .pronunciation: return "تحدث بوضوح"
+        case .handwriting: return "حسّن خطك"
+        case .game: return "تحدَّ وتعلّم"
+        case .story: return "خيالك بلا حدود"
+        case .voiceBuddy: return "محادثات صوتية تفاعلية"
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .reading: return AppIcons.reading
+        case .writing: return AppIcons.writing
+        case .pronunciation: return AppIcons.pronunciation
+        case .handwriting: return AppIcons.handwriting
+        case .game: return AppIcons.game
+        case .story: return AppIcons.story
+        case .voiceBuddy: return AppIcons.voiceBuddy
+        }
+    }
+
+    var fill: Color {
+        switch self {
+        case .reading: return AppColors.readingFill
+        case .writing: return AppColors.writingFill
+        case .pronunciation: return AppColors.pronunciationFill
+        case .handwriting: return AppColors.handwritingFill
+        case .game: return AppColors.gameFill
+        case .story: return AppColors.storyFill
+        case .voiceBuddy: return AppColors.lockedFill
+        }
+    }
+
+    var accent: Color {
+        switch self {
+        case .reading: return AppColors.readingAccent
+        case .writing: return AppColors.writingAccent
+        case .pronunciation: return AppColors.pronunciationAccent
+        case .handwriting: return AppColors.handwritingAccent
+        case .game: return AppColors.gameAccent
+        case .story: return AppColors.storyAccent
+        case .voiceBuddy: return AppColors.lockedAccent
+        }
+    }
+
+    /// The six shipping modules, in home-screen order. Excludes `voiceBuddy`,
+    /// which renders separately as a locked "قريبًا" tile.
+    static var available: [LearningModule] {
+        [.writing, .reading, .game, .story, .pronunciation, .handwriting]
+    }
+}
+
 // MARK: - Activity card
 
-/// A learning-module tile for the home screen.
+/// A learning-module tile for the home grid.
 ///
-/// Layout is intentionally icon-leading: a child who cannot yet read the label
-/// still recognises the activity by its accent colour and glyph. `HStack`
-/// resolves leading/trailing per layout direction, so this mirrors correctly in
-/// RTL without a second code path.
+/// Pastel fill, no shadow, glyph above the label — the mockup's pattern. The
+/// pale fill does the work a shadow would, so these read as flat coloured tiles
+/// on cream rather than floating white cards.
 struct ActivityCard: View {
-    let title: String
-    let subtitle: String
-    let icon: String
-    let accent: Color
+    let module: LearningModule
     var isLocked: Bool = false
     var action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: AppSpacing.md) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: AppCornerRadius.button, style: .continuous)
-                        .fill(accent.opacity(0.15))
-                        .frame(width: 56, height: 56)
-
-                    Image(systemName: isLocked ? AppIcons.lock : icon)
+            VStack(alignment: .leading, spacing: AppSpacing.sm) {
+                HStack {
+                    Image(systemName: module.icon)
                         .font(.system(size: 26, weight: .semibold))
-                        .foregroundStyle(accent)
+                        .foregroundStyle(isLocked ? AppColors.lockedAccent : module.accent)
+
+                    Spacer(minLength: 0)
+
+                    if isLocked {
+                        Text("قريبًا")
+                            .font(AppTypography.caption)
+                            .foregroundStyle(AppColors.inkSoft)
+                            .padding(.horizontal, AppSpacing.sm)
+                            .padding(.vertical, AppSpacing.xs)
+                            .background(Capsule().fill(AppColors.surface))
+                    }
                 }
 
-                VStack(alignment: .leading, spacing: AppSpacing.xs) {
-                    Text(title)
-                        .font(AppTypography.headline)
-                        .foregroundStyle(AppColors.ink)
+                Spacer(minLength: AppSpacing.md)
 
-                    Text(subtitle)
-                        .font(AppTypography.callout)
-                        .foregroundStyle(AppColors.inkSoft)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                Text(module.title)
+                    .font(AppTypography.bodyEmphasis)
+                    .foregroundStyle(AppColors.ink)
+
+                Text(module.subtitle)
+                    .font(AppTypography.caption)
+                    .foregroundStyle(AppColors.inkSoft)
             }
-            .frame(minHeight: AppSpacing.minTouchTarget)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(minHeight: 124, alignment: .topLeading)
         }
-        .buttonStyle(CardButtonStyle())
-        .opacity(isLocked ? 0.55 : 1.0)
+        .buttonStyle(TileButtonStyle(fill: isLocked ? AppColors.lockedFill : module.fill))
         .disabled(isLocked)
-        .accessibilityLabel(Text("\(title). \(subtitle)"))
+        .accessibilityLabel(Text("\(module.title). \(module.subtitle)"))
+        .accessibilityHint(Text(isLocked ? "قريبًا" : "افتح النشاط"))
     }
 }
 
-/// Press behaviour for any full-card tap target.
+/// Press behaviour for flat pastel tiles.
+struct TileButtonStyle: ButtonStyle {
+    let fill: Color
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .padding(AppSpacing.md)
+            .background(
+                RoundedRectangle(cornerRadius: AppCornerRadius.lg, style: .continuous)
+                    .fill(fill)
+            )
+            .scaleEffect(configuration.isPressed ? 0.97 : 1.0)
+            .animation(.spring(response: 0.3, dampingFraction: 0.7), value: configuration.isPressed)
+            .contentShape(Rectangle())
+    }
+}
+
+/// Press behaviour for white cards that lift off the page.
 struct CardButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
@@ -97,19 +202,106 @@ struct CardButtonStyle: ButtonStyle {
     }
 }
 
+// MARK: - Streak card
+
+/// The coral hero card on the home screen: streak count, level progress, and
+/// what's left to finish.
+struct StreakCard: View {
+    let streakDays: Int
+    /// 0...1
+    let progress: Double
+    let remainingText: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: AppSpacing.sm) {
+            HStack {
+                Text("\(streakDays) أيام متتالية")
+                    .font(AppTypography.bodyEmphasis)
+                    .foregroundStyle(AppColors.onBrand)
+
+                Image(systemName: AppIcons.streak)
+                    .foregroundStyle(AppColors.amber)
+
+                Spacer(minLength: 0)
+
+                Text("\(Int(min(max(progress, 0), 1) * 100))%")
+                    .font(AppTypography.bodyEmphasis)
+                    .foregroundStyle(AppColors.onBrand)
+            }
+
+            AppProgressBar(
+                progress: progress,
+                tint: AppColors.onBrand,
+                track: AppColors.onBrand.opacity(0.3)
+            )
+
+            Text(remainingText)
+                .font(AppTypography.caption)
+                .foregroundStyle(AppColors.onBrand.opacity(0.9))
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .appCard(padding: AppSpacing.md, fill: AppColors.coral)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+// MARK: - Tip card
+
+/// The calm mint panel used for daily tips and other non-actionable guidance.
+struct TipCard: View {
+    let title: String
+    let message: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: AppSpacing.xs) {
+            Text(title)
+                .font(AppTypography.bodyEmphasis)
+                .foregroundStyle(AppColors.ink)
+
+            Text(message)
+                .font(AppTypography.callout)
+                .foregroundStyle(AppColors.inkSoft)
+                .lineSpacing(AppTypography.lineSpacing)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(AppSpacing.md)
+        .background(
+            RoundedRectangle(cornerRadius: AppCornerRadius.lg, style: .continuous)
+                .fill(AppColors.mint)
+        )
+    }
+}
+
 // MARK: - Stat card
 
 /// A single number with a label — points, streak days, completed stories.
+/// Used across the home screen and the parent dashboard.
 struct StatCard: View {
     let value: String
     let label: String
+    let caption: String?
     let icon: String
     let accent: Color
 
+    init(
+        value: String,
+        label: String,
+        caption: String? = nil,
+        icon: String,
+        accent: Color
+    ) {
+        self.value = value
+        self.label = label
+        self.caption = caption
+        self.icon = icon
+        self.accent = accent
+    }
+
     var body: some View {
-        VStack(spacing: AppSpacing.sm) {
+        VStack(spacing: AppSpacing.xs) {
             Image(systemName: icon)
-                .font(.system(size: 22, weight: .semibold))
+                .font(.system(size: 20, weight: .semibold))
                 .foregroundStyle(accent)
 
             Text(value)
@@ -120,6 +312,12 @@ struct StatCard: View {
                 .font(AppTypography.caption)
                 .foregroundStyle(AppColors.inkSoft)
                 .multilineTextAlignment(.center)
+
+            if let caption {
+                Text(caption)
+                    .font(AppTypography.caption)
+                    .foregroundStyle(AppColors.inkFaint)
+            }
         }
         .frame(maxWidth: .infinity)
         .appCard()
@@ -132,22 +330,20 @@ struct StatCard: View {
 
 /// Rounded progress track.
 ///
-/// Fills from the leading edge, which is the *right* edge in Arabic. The
-/// explicit `alignment` on the overlay is what makes that work — a plain
-/// `.leading` frame would fill from the left and read backwards to an Arabic
-/// speaker.
+/// Fills from the **leading** edge, which is the right edge in Arabic. The
+/// `ZStack(alignment: .leading)` resolves per layout direction, so this reads
+/// correctly in RTL without a mirrored code path.
 struct AppProgressBar: View {
     /// Clamped to 0...1.
     let progress: Double
     var tint: Color = AppColors.coral
-    var height: CGFloat = 12
+    var track: Color = AppColors.backgroundAlt
+    var height: CGFloat = 10
 
     var body: some View {
         GeometryReader { geometry in
             ZStack(alignment: .leading) {
-                Capsule()
-                    .fill(AppColors.backgroundAlt)
-
+                Capsule().fill(track)
                 Capsule()
                     .fill(tint)
                     .frame(width: geometry.size.width * clamped)

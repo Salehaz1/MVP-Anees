@@ -16,7 +16,8 @@ or `.padding(13)` in a feature view is a bug — add the token here instead.
 | `AppShadows.swift` | Elevation scale + `.appShadow(_:)` modifier |
 | `AppIcons.swift` | Centralised SF Symbol names, including direction-aware chevrons |
 | `AppButtons.swift` | `PrimaryButtonStyle`, `SecondaryButtonStyle`, `TertiaryButtonStyle`, `IconButtonStyle` |
-| `AppCards.swift` | `.appCard()`, `ActivityCard`, `StatCard`, `AppProgressBar` |
+| `AppCards.swift` | `.appCard()`, `LearningModule`, `ActivityCard`, `StreakCard`, `TipCard`, `StatCard`, `AppProgressBar` |
+| `AppControls.swift` | `SectionHeader`, `AppTextField`, `AppChip`, `AppBadge`, `AnswerOption`, `AppTab`, `AppTabBar` |
 | `DesignSystemGallery.swift` | Preview-only spec sheet showing every token on one canvas |
 
 ## Decisions and why
@@ -25,6 +26,12 @@ or `.padding(13)` in a feature view is a bug — add the token here instead.
 inversion reads as a different product. The audience is 6–11 and uses the app in
 supervised, well-lit settings. Dark mode is deliberately out of scope — revisit in
 Phase 18 only if testing asks for it.
+
+**The palette is sampled from the logo, not invented.** Coral `#EE6C4D` is the owl's
+outline and the wordmark; teal `#2A8C7C` is its wing and the tagline; mint `#D5E9DF` is
+the blob behind the mascot; amber `#F5A623` is the star. The cream `#FDF8F3` ground is the
+logo's own background. An earlier draft of this file guessed these values from a written
+description and was materially off — brighter and more saturated than the real brand.
 
 **Colours in Swift, not an asset catalog.** Asset catalogs are directories of XML
 that are painful to review and edit outside Xcode, and this project is developed in
@@ -54,8 +61,12 @@ more reliably than an opacity change. Every button style scales on press with a 
 failures — network, permissions. A child who misspells a word sees encouraging amber, not
 alarming red. This is a product rule enforced by the palette.
 
-**One accent colour per learning module.** A child who cannot yet read the label still
-recognises an activity by its colour and glyph.
+**Each module owns a pastel fill plus a saturated icon tint.** Activity tiles are flat
+coloured rectangles on cream, not white cards with a small colour chip — the pale fill does
+the work a shadow would. A child who cannot yet read the label still recognises an activity
+by its colour and glyph. `LearningModule` binds each module's title, subtitle, icon, fill,
+and accent together as one type, so they cannot drift apart between the home grid, the
+parent dashboard, and the progress screens.
 
 **Direction-aware icons live in `AppIcons`.** `AppIcons.back(_:)` and `.next(_:)` take a
 `LayoutDirection` and return the correct chevron, so RTL is handled at the source rather
@@ -72,3 +83,15 @@ Typechecks all SwiftUI sources against the macOS SDK using Command Line Tools. C
 syntax and type errors across the whole app. Does **not** cover iOS-only APIs or `#Preview`
 bodies — the preview macro is implemented by a plugin that ships inside Xcode.app, so the
 script strips `#Preview` blocks before checking. Visual verification requires Xcode.
+
+## Open discrepancy: home screen module count
+
+The approved mockup's home screen shows **four** activity tiles (مصحح الكتابة، رفيق القراءة،
+لعبة الكلمات، اصنع قصتك) plus the locked صديقي الصوتي. The build spec's Phase 14 lists **six**
+(adding محسن النطق and مقيم الخط).
+
+`LearningModule.available` currently returns all six, following the spec. The two modules absent
+from the mockup were assigned pastels from the same family — pronunciation gets a pale sky
+`#DCEBF2`, handwriting a pale peach `#FCE7DA`. If the mockup is the newer decision and those two
+modules belong somewhere other than the home grid, changing `LearningModule.available` is a
+one-line fix.
