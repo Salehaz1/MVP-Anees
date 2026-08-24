@@ -27,6 +27,7 @@ from app.core.errors import (
 )
 from app.ai.provider import GroqProvider, ScriptedProvider
 from app.core.supabase import SupabaseREST
+from app.ml.handwriting import HandwritingModel
 from app.ml.pronunciation import PronunciationModel
 from app.services.ai_service import AIService
 
@@ -90,6 +91,18 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             logger.info(
                 "pronunciation model disabled "
                 "(set PRONUNCIATION_MODEL_ENABLED=true to load it)"
+            )
+
+        app.state.handwriting = HandwritingModel()
+        if settings.handwriting_model_enabled:
+            try:
+                await asyncio.to_thread(app.state.handwriting.load)
+            except Exception:
+                logger.exception("handwriting model failed to load")
+        else:
+            logger.info(
+                "handwriting model disabled "
+                "(set HANDWRITING_MODEL_ENABLED=true to load it)"
             )
 
         missing = settings.missing_secrets()

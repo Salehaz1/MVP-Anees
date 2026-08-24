@@ -1,36 +1,76 @@
-"""مقيم الخط — handwriting evaluation.
-
-Contract fixed in Phase 6; implemented in Phase 10 by adapting
-`Handwriting Enhancer/evaluator.py` and its trained model.
-"""
+"""مقيم الخط — handwriting evaluation."""
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, File, Form, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Request, UploadFile
 from pydantic import Field
 
-from app.core.errors import NotImplementedYetError
+from app.core.errors import ValidationError
 from app.core.security import CurrentUser, current_user
 from app.models import AneesModel
+from app.services.base import service_context
+from app.services.handwriting_service import HandwritingService
 
 router = APIRouter(prefix="/handwriting", tags=["handwriting"])
 
 
 class HandwritingResult(AneesModel):
     target_letter: str
+    predicted_letter: str
     score: int = Field(ge=0, le=100)
     grade: str
-    feedback: str
-    # Per-metric detail (shape similarity, alignment, spacing, baseline). Left
-    # open because the evaluator's metric set is still changing.
-    metrics: dict[str, float] = {}
+    message: str
+    hint: str
+    #: The model's next-best readings, so the UI can show what it nearly saw.
+    alternatives: list[str] = []
+
+
+@router.get("/letters", response_model=list[str], summary="Practisable letters")
+async def letters(
+    request: Request,
+    user: CurrentUser = Depends(current_user),
+) -> list[str]:
+    """The 29 classes the trained model covers — 28 letters plus hamza.
+
+    Read from the loaded model rather than hardcoded, so the list cannot claim a
+    letter the weights do not know.
+    """
+    model = request.app.state.handwriting
+    if not model.is_ready:
+        from app.core.errors import UpstreamError
+
+        raise UpstreamError(
+            "تمرين الخط غير متاح حاليًا", code="handwriting_model_unavailable"
+        )
+    return model.letters
 
 
 @router.post("/evaluate", response_model=HandwritingResult, summary="Score handwriting")
 async def evaluate(
+    request: Request,
     child_id: str = Form(...),
     target_letter: str = Form(...),
     image: UploadFile = File(...),
     user: CurrentUser = Depends(current_user),
 ) -> HandwritingResult:
-    raise NotImplementedYetError()
+    """Scores a photograph of one handwritten letter.
+
+    The image must be JPEG or PNG. iOS captures HEIC by default and OpenCV
+    cannot decode it, so the client converts before upload — see
+    docs/handwriting.md.
+    """
+    service = HandwritingService(
+        service_context(request, user), request.app.state.handwriting
+    )
+    feedback = await service.evaluate(child_id, target_letter, await image.read())
+    result = feedback.result
+
+    return HandwritingResult(
+        target_letter=result.target_letter,
+        predicted_letter=result.predicted_letter,
+        score=result.score,
+        grade=result.tier,
+        message=feedback.message,
+        hint=feedback.hint,
+        alternatives=[letter for letter, _ in result.top_alternatives],
+    )

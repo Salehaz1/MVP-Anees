@@ -58,7 +58,16 @@ async def ready(request: Request) -> ReadinessResponse:
     else:
         checks["pronunciation_model"] = "unavailable"
 
-    required = {k: v for k, v in checks.items() if k != "pronunciation_model"}
+    handwriting = getattr(request.app.state, "handwriting", None)
+    if not settings.handwriting_model_enabled:
+        checks["handwriting_model"] = "disabled"
+    elif handwriting is not None and handwriting.is_ready:
+        checks["handwriting_model"] = "ok"
+    else:
+        checks["handwriting_model"] = "unavailable"
+
+    optional = {"pronunciation_model", "handwriting_model"}
+    required = {k: v for k, v in checks.items() if k not in optional}
     overall = "ok" if all(v == "ok" for v in required.values()) else "degraded"
 
     return ReadinessResponse(
