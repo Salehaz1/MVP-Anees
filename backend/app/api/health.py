@@ -58,6 +58,11 @@ async def ready(request: Request) -> ReadinessResponse:
     else:
         checks["pronunciation_model"] = "unavailable"
 
+    retriever = getattr(request.app.state, "retriever", None)
+    checks["story_retrieval"] = (
+        "ok" if retriever is not None and retriever.is_ready else "unavailable"
+    )
+
     handwriting = getattr(request.app.state, "handwriting", None)
     if not settings.handwriting_model_enabled:
         checks["handwriting_model"] = "disabled"

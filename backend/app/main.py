@@ -28,6 +28,7 @@ from app.core.errors import (
 from app.ai.provider import GroqProvider, ScriptedProvider
 from app.core.supabase import SupabaseREST
 from app.ml.handwriting import HandwritingModel
+from app.ml.retrieval import SearchMode, StoryRetriever
 from app.ml.pronunciation import PronunciationModel
 from app.services.ai_service import AIService
 
@@ -104,6 +105,14 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                 "handwriting model disabled "
                 "(set HANDWRITING_MODEL_ENABLED=true to load it)"
             )
+
+        # Always loaded: in its default BM25 mode this is a CSV read and an
+        # in-memory index over ~1,000 documents, under a second and no download.
+        app.state.retriever = StoryRetriever(mode=SearchMode(settings.retrieval_mode))
+        try:
+            await asyncio.to_thread(app.state.retriever.load)
+        except Exception:
+            logger.exception("story retriever failed to load")
 
         missing = settings.missing_secrets()
         if missing:
