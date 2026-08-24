@@ -216,3 +216,16 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Xcode / iOS
+xcuserdata/
+*.xcuserstate
+DerivedData/
+.build/
+.swiftpm/
+*.moved-aside
+*.xcscmblueprint
+
+# Python venv (backend)
+.venv/
+venv/
