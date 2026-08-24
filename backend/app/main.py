@@ -1,7 +1,116 @@
-from fastapi import FastAPI
+"""Anees API.
 
-app = FastAPI(
-    title="anees-api",
-    description="Backend for Anees — أنيس, an Arabic literacy app for children.",
-    version="0.1.0",
+The single entry point between the iOS app and everything behind it: Supabase,
+the AI provider, and the safety layer. The client never reaches any of those
+directly — in particular it never reaches the LLM, so provider keys stay here.
+"""
+
+from __future__ import annotations
+
+import logging
+from contextlib import asynccontextmanager
+from typing import AsyncIterator
+
+import httpx
+from fastapi import FastAPI
+from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
+
+from app.api import api_router
+from app.core.config import Settings, get_settings
+from app.core.errors import (
+    AneesError,
+    anees_error_handler,
+    unhandled_error_handler,
+    validation_error_handler,
 )
+from app.core.supabase import SupabaseREST
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s %(levelname)-8s %(name)s: %(message)s",
+)
+logger = logging.getLogger("anees")
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    """Builds shared resources once per process.
+
+    The HTTP client in particular: creating one per request throws away
+    connection pooling and TLS session reuse, which on a per-call basis costs
+    more than the request itself.
+    """
+    settings: Settings = app.state.settings
+
+    async with httpx.AsyncClient(timeout=30.0) as client:
+        app.state.http = client
+        app.state.supabase = SupabaseREST(settings, client)
+
+        missing = settings.missing_secrets()
+        if missing:
+            # Logged, not raised. A container that exits instantly on a missing
+            # variable is far harder to diagnose than one that starts and says
+            # what it needs — /ready reports the same list.
+            logger.warning(
+                "starting with incomplete configuration; missing: %s",
+                ", ".join(missing),
+            )
+
+        logger.info(
+            "anees-api ready (environment=%s, prefix=%s)",
+            settings.environment,
+            settings.api_v1_prefix,
+        )
+        yield
+
+    logger.info("anees-api stopped")
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    """Application factory.
+
+    A factory rather than a module-level instance so tests can build an app with
+    injected settings instead of mutating global state between cases.
+    """
+    settings = settings or get_settings()
+
+    app = FastAPI(
+        title="Anees API",
+        description=(
+            "Backend for Anees — أنيس, an Arabic literacy app for children. "
+            "All AI calls originate here; the iOS client never contacts a model "
+            "provider directly."
+        ),
+        version="0.1.0",
+        lifespan=lifespan,
+        # Interactive docs are a development convenience and an information
+        # disclosure in production — they publish every route and schema.
+        docs_url=None if settings.is_production else "/docs",
+        redoc_url=None,
+        openapi_url=None if settings.is_production else "/openapi.json",
+    )
+    app.state.settings = settings
+
+    if settings.cors_origins:
+        # Never "*". A native iOS app sends no Origin header and needs no CORS
+        # at all, so a wildcard here would only ever benefit a browser we did
+        # not intend to serve.
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origins=settings.cors_origins,
+            allow_credentials=True,
+            allow_methods=["GET", "POST", "PATCH", "DELETE"],
+            allow_headers=["Authorization", "Content-Type"],
+        )
+
+    app.add_exception_handler(AneesError, anees_error_handler)
+    app.add_exception_handler(RequestValidationError, validation_error_handler)
+    app.add_exception_handler(Exception, unhandled_error_handler)
+
+    app.include_router(api_router, prefix=settings.api_v1_prefix)
+
+    return app
+
+
+app = create_app()

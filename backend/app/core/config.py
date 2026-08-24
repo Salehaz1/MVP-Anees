@@ -1,0 +1,108 @@
+"""Application settings, loaded from the environment."""
+
+from __future__ import annotations
+
+from functools import lru_cache
+from typing import Literal
+
+from pydantic import Field, field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    """Runtime configuration.
+
+    Every value comes from the environment or ``backend/.env``. Nothing here has
+    a hard-coded credential default: a missing secret must fail loudly at
+    startup rather than silently fall back to something that half-works.
+    """
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+        case_sensitive=False,
+    )
+
+    environment: Literal["development", "staging", "production"] = "development"
+    api_v1_prefix: str = "/api/v1"
+    service_name: str = "anees-api"
+
+    # --- Supabase -----------------------------------------------------------
+
+    supabase_url: str = Field(
+        default="https://tmgdtlxpmllszkagpgzg.supabase.co",
+        description="Project URL. Public configuration, safe to commit.",
+    )
+
+    supabase_anon_key: str = Field(
+        default="",
+        description="Publishable key. Safe to expose; every table is behind RLS.",
+    )
+
+    supabase_service_role_key: str = Field(
+        default="",
+        description=(
+            "Bypasses every Row Level Security policy. Backend only — never "
+            "sent to a client, never committed, never logged."
+        ),
+    )
+
+    # --- AI -----------------------------------------------------------------
+
+    groq_api_key: str = Field(default="", description="Provider key for the LLM.")
+    ai_model: str = "openai/gpt-oss-120b"
+    ai_timeout_seconds: float = 30.0
+
+    # --- CORS ---------------------------------------------------------------
+
+    # A native iOS app sends no Origin header, so it needs nothing here. This
+    # exists for the browser-based tooling used during development (the /docs
+    # page, local dashboards) and is deliberately empty in production.
+    cors_origins: list[str] = Field(default_factory=list)
+
+    @field_validator("supabase_url")
+    @classmethod
+    def _strip_trailing_slash(cls, value: str) -> str:
+        return value.rstrip("/")
+
+    # --- Derived ------------------------------------------------------------
+
+    @property
+    def is_production(self) -> bool:
+        return self.environment == "production"
+
+    @property
+    def jwks_url(self) -> str:
+        """Where Supabase publishes the public keys that sign user tokens."""
+        return f"{self.supabase_url}/auth/v1/.well-known/jwks.json"
+
+    @property
+    def rest_url(self) -> str:
+        return f"{self.supabase_url}/rest/v1"
+
+    def missing_secrets(self) -> list[str]:
+        """Names of secrets that are required but unset.
+
+        Reported at startup rather than raised, so the service can boot far
+        enough to answer ``/health`` and say what is wrong. A container that
+        exits instantly on a missing variable is much harder to debug than one
+        that starts and reports the gap.
+        """
+        required = {
+            "SUPABASE_ANON_KEY": self.supabase_anon_key,
+            "SUPABASE_SERVICE_ROLE_KEY": self.supabase_service_role_key,
+        }
+        if self.is_production:
+            required["GROQ_API_KEY"] = self.groq_api_key
+        return sorted(name for name, value in required.items() if not value)
+
+
+@lru_cache
+def get_settings() -> Settings:
+    """Cached settings instance.
+
+    Cached so the ``.env`` file is read once per process. Tests clear it with
+    ``get_settings.cache_clear()``.
+    """
+    return Settings()

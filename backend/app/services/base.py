@@ -1,0 +1,43 @@
+"""Shared service scaffolding.
+
+The layering, which the build spec fixes and Phase 7 fills in:
+
+    endpoint  →  feature service  →  ai_service  →  provider
+
+An endpoint never calls a provider. A feature service never calls one either —
+it goes through `ai_service`, which is the single place holding the API key,
+the timeout, the retry policy, and the safety checks. Scatter provider calls
+across seven services and every one of those has to be re-implemented seven
+times, and the seventh will be the one that forgets the safety pass.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from app.core.config import Settings
+from app.core.security import CurrentUser
+from app.core.supabase import SupabaseREST, _Scoped, assert_owns_child
+
+
+@dataclass(slots=True)
+class ServiceContext:
+    """What every service call needs: who is asking, and how to reach data."""
+
+    user: CurrentUser
+    settings: Settings
+    supabase: SupabaseREST
+
+    @property
+    def db(self) -> _Scoped:
+        """Database access as the calling parent, so RLS applies."""
+        return self.supabase.as_user(self.user.token)
+
+    async def owned_child(self, child_id: str) -> dict:
+        """Resolves a client-supplied child id, or raises 403.
+
+        Every service method that accepts a `child_id` starts here. The id comes
+        from the request body, so it is untrusted no matter how the UI produced
+        it.
+        """
+        return await assert_owns_child(self.db, child_id)

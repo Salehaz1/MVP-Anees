@@ -1,39 +1,28 @@
-# Anees backend — FastAPI service layer
-# Consolidated from docs/project-audit.md (Phase 0 findings)
+# Anees backend — runtime dependencies for the API layer.
+#
+# The ML stack (TensorFlow, torch, transformers, chromadb, …) is deliberately
+# NOT here. Those are pulled in per-module as the phases that need them land,
+# and several do not yet publish wheels for Python 3.14. Keeping them out means
+# `pip install -r requirements.txt` stays fast and cannot fail on a dependency
+# no endpoint uses yet. See requirements-ml.txt.
 
-# --- Web framework ---
 fastapi
 uvicorn[standard]
 pydantic
+pydantic-settings
 python-dotenv
 
-# --- Supabase / DB ---
-supabase
+# JWT validation. Supabase signs with ES256, so the [crypto] extra
+# (cryptography) is required, not optional.
+pyjwt[crypto]
 
-# --- AI / LLM (writing corrector, story generator, word game) ---
-openai              # Groq via OpenAI-compatible endpoint (spell_checker.py)
-langchain-groq       # StoryGenerator's ChatGroq (rag.py)
+# Supabase REST calls from the backend.
+httpx
 
-# --- RAG (story generator) ---
-chromadb
-rank-bm25
-sentence-transformers
+# Multipart form parsing — the pronunciation and handwriting endpoints take
+# audio and image uploads, which FastAPI cannot decode without it.
+python-multipart
 
-# --- Handwriting evaluator ---
-opencv-python
-tensorflow
-scikit-learn
-numpy
-pandas
-matplotlib
-
-# --- Pronunciation evaluator ---
-transformers
-librosa
-soundfile
-torch
-
-# --- Testing ---
+# Testing
 pytest
 pytest-asyncio
-httpx
