@@ -1,0 +1,496 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		5AE39B76501EA36FE8BEF3D0 /* AneesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E16004C3D3A47E749AE011B4 /* AneesTests.swift */; };
+		AB4E75C4686DF514453FAC10 /* AneesUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA24C5077DDAC3328EEDE251 /* AneesUITests.swift */; };
+		C0CBEC1F4D421F4EC8A8FD2B /* AneesApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7AFE278564CB8826A1823DF2 /* AneesApp.swift */; };
+		DD4C3FF7784257910DFAB78D /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 741552577FD199BE8FDC454F /* ContentView.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		1AFEF6B70555B7B3368A49E1 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = E3EC3ECFDA4993086C249A60 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 9130C73E0C8CF1CB49CC5FCD;
+			remoteInfo = Anees;
+		};
+		92EBF472A56FD8AA6830D734 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = E3EC3ECFDA4993086C249A60 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 9130C73E0C8CF1CB49CC5FCD;
+			remoteInfo = Anees;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		3BCE735ACDE1EB1CF75E11B9 /* Anees.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Anees.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		741552577FD199BE8FDC454F /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		7AFE278564CB8826A1823DF2 /* AneesApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AneesApp.swift; sourceTree = "<group>"; };
+		90039555683FE6EE0AA4745B /* AneesTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = AneesTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		B58D09B9C1772434FD3B1E1E /* AneesUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = AneesUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		BDE14188655EB24CF035EB84 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		CA24C5077DDAC3328EEDE251 /* AneesUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AneesUITests.swift; sourceTree = "<group>"; };
+		E16004C3D3A47E749AE011B4 /* AneesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AneesTests.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		414ECE76B0F47F4D9824A97D /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				3BCE735ACDE1EB1CF75E11B9 /* Anees.app */,
+				90039555683FE6EE0AA4745B /* AneesTests.xctest */,
+				B58D09B9C1772434FD3B1E1E /* AneesUITests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		67D12FD3CE040923170E96FF = {
+			isa = PBXGroup;
+			children = (
+				AA2964D7769057C215025567 /* Anees */,
+				A0C369E6A5AD74C784192329 /* AneesTests */,
+				8F656DC39508AAEBFBF5C947 /* AneesUITests */,
+				414ECE76B0F47F4D9824A97D /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		8F656DC39508AAEBFBF5C947 /* AneesUITests */ = {
+			isa = PBXGroup;
+			children = (
+				CA24C5077DDAC3328EEDE251 /* AneesUITests.swift */,
+			);
+			path = AneesUITests;
+			sourceTree = "<group>";
+		};
+		A0C369E6A5AD74C784192329 /* AneesTests */ = {
+			isa = PBXGroup;
+			children = (
+				E16004C3D3A47E749AE011B4 /* AneesTests.swift */,
+			);
+			path = AneesTests;
+			sourceTree = "<group>";
+		};
+		AA2964D7769057C215025567 /* Anees */ = {
+			isa = PBXGroup;
+			children = (
+				7AFE278564CB8826A1823DF2 /* AneesApp.swift */,
+				741552577FD199BE8FDC454F /* ContentView.swift */,
+				BDE14188655EB24CF035EB84 /* Info.plist */,
+			);
+			path = Anees;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		158AACB7B7F25E574E78A661 /* AneesTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = DD891CDEC48349C0D42080E6 /* Build configuration list for PBXNativeTarget "AneesTests" */;
+			buildPhases = (
+				2FB07A3870DE9696279014BB /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				1D853F1D09C31653902554DC /* PBXTargetDependency */,
+			);
+			name = AneesTests;
+			packageProductDependencies = (
+			);
+			productName = AneesTests;
+			productReference = 90039555683FE6EE0AA4745B /* AneesTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		821974432A1D7F8EFADC5940 /* AneesUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 0AA57DF5535936A4275E84AF /* Build configuration list for PBXNativeTarget "AneesUITests" */;
+			buildPhases = (
+				09761A1FF4950573338BFD99 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				77475F4C8CABEC5938828C25 /* PBXTargetDependency */,
+			);
+			name = AneesUITests;
+			packageProductDependencies = (
+			);
+			productName = AneesUITests;
+			productReference = B58D09B9C1772434FD3B1E1E /* AneesUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		9130C73E0C8CF1CB49CC5FCD /* Anees */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 18CD284031C0DFE53434FA2B /* Build configuration list for PBXNativeTarget "Anees" */;
+			buildPhases = (
+				B4BE82A50B3915A12E225B3A /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = Anees;
+			packageProductDependencies = (
+			);
+			productName = Anees;
+			productReference = 3BCE735ACDE1EB1CF75E11B9 /* Anees.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		E3EC3ECFDA4993086C249A60 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+					158AACB7B7F25E574E78A661 = {
+						DevelopmentTeam = "";
+					};
+					821974432A1D7F8EFADC5940 = {
+						DevelopmentTeam = "";
+						TestTargetID = 9130C73E0C8CF1CB49CC5FCD;
+					};
+					9130C73E0C8CF1CB49CC5FCD = {
+						DevelopmentTeam = "";
+					};
+				};
+			};
+			buildConfigurationList = 123A5B7423B54D66763D4183 /* Build configuration list for PBXProject "Anees" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 67D12FD3CE040923170E96FF;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 414ECE76B0F47F4D9824A97D /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				9130C73E0C8CF1CB49CC5FCD /* Anees */,
+				158AACB7B7F25E574E78A661 /* AneesTests */,
+				821974432A1D7F8EFADC5940 /* AneesUITests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXSourcesBuildPhase section */
+		09761A1FF4950573338BFD99 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AB4E75C4686DF514453FAC10 /* AneesUITests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		2FB07A3870DE9696279014BB /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5AE39B76501EA36FE8BEF3D0 /* AneesTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B4BE82A50B3915A12E225B3A /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C0CBEC1F4D421F4EC8A8FD2B /* AneesApp.swift in Sources */,
+				DD4C3FF7784257910DFAB78D /* ContentView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		1D853F1D09C31653902554DC /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 9130C73E0C8CF1CB49CC5FCD /* Anees */;
+			targetProxy = 92EBF472A56FD8AA6830D734 /* PBXContainerItemProxy */;
+		};
+		77475F4C8CABEC5938828C25 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 9130C73E0C8CF1CB49CC5FCD /* Anees */;
+			targetProxy = 1AFEF6B70555B7B3368A49E1 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		110BFAD325F23E7F7925BECE /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		1DDDBBFA557F0344944C2D3B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.anees.AneesUITests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = Anees;
+			};
+			name = Release;
+		};
+		2962AC45A93BDCCF9283FDD3 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.anees.AneesTests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Anees.app/Anees";
+			};
+			name = Debug;
+		};
+		7CF02EB0547C250A36586EB0 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Anees/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.anees.app;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		8B77CAF5F89E005EE2910219 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Anees/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.anees.app;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		C13A81F28D0757954BC68085 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = "";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		CA382748422490B2A28DFD30 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.anees.AneesTests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Anees.app/Anees";
+			};
+			name = Release;
+		};
+		E8522DF280F8AFE5DF43985B /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.anees.AneesUITests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = Anees;
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		0AA57DF5535936A4275E84AF /* Build configuration list for PBXNativeTarget "AneesUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E8522DF280F8AFE5DF43985B /* Debug */,
+				1DDDBBFA557F0344944C2D3B /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		123A5B7423B54D66763D4183 /* Build configuration list for PBXProject "Anees" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				110BFAD325F23E7F7925BECE /* Debug */,
+				C13A81F28D0757954BC68085 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		18CD284031C0DFE53434FA2B /* Build configuration list for PBXNativeTarget "Anees" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				8B77CAF5F89E005EE2910219 /* Debug */,
+				7CF02EB0547C250A36586EB0 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		DD891CDEC48349C0D42080E6 /* Build configuration list for PBXNativeTarget "AneesTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				2962AC45A93BDCCF9283FDD3 /* Debug */,
+				CA382748422490B2A28DFD30 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = E3EC3ECFDA4993086C249A60 /* Project object */;
+}

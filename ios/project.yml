@@ -1,0 +1,63 @@
+name: Anees
+options:
+  bundleIdPrefix: com.anees
+  deploymentTarget:
+    iOS: "16.0"
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    DEVELOPMENT_TEAM: ""
+
+targets:
+  Anees:
+    type: application
+    platform: iOS
+    sources:
+      - path: Anees
+    info:
+      path: Anees/Info.plist
+      properties:
+        UILaunchScreen: {}
+        CFBundleDisplayName: "أنيس"
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.anees.app
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        GENERATE_INFOPLIST_FILE: NO
+
+  AneesTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: AneesTests
+    dependencies:
+      - target: Anees
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+
+  AneesUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: AneesUITests
+    dependencies:
+      - target: Anees
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+
+schemes:
+  Anees:
+    build:
+      targets:
+        Anees: all
+    test:
+      targets:
+        - AneesTests
+        - AneesUITests
+    run:
+      config: Debug

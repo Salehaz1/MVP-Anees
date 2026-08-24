@@ -1,0 +1,39 @@
+# Anees backend — FastAPI service layer
+# Consolidated from docs/project-audit.md (Phase 0 findings)
+
+# --- Web framework ---
+fastapi
+uvicorn[standard]
+pydantic
+python-dotenv
+
+# --- Supabase / DB ---
+supabase
+
+# --- AI / LLM (writing corrector, story generator, word game) ---
+openai              # Groq via OpenAI-compatible endpoint (spell_checker.py)
+langchain-groq       # StoryGenerator's ChatGroq (rag.py)
+
+# --- RAG (story generator) ---
+chromadb
+rank-bm25
+sentence-transformers
+
+# --- Handwriting evaluator ---
+opencv-python
+tensorflow
+scikit-learn
+numpy
+pandas
+matplotlib
+
+# --- Pronunciation evaluator ---
+transformers
+librosa
+soundfile
+torch
+
+# --- Testing ---
+pytest
+pytest-asyncio
+httpx
