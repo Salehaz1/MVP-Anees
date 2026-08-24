@@ -4,6 +4,12 @@ options:
   deploymentTarget:
     iOS: "16.0"
 
+# Supabase host and publishable key come from Config/Secrets.xcconfig, which is
+# gitignored. Copy Config/Secrets.example.xcconfig to create it.
+configFiles:
+  Debug: Config/Secrets.xcconfig
+  Release: Config/Secrets.xcconfig
+
 settings:
   base:
     SWIFT_VERSION: "5.0"
@@ -27,6 +33,9 @@ targets:
         CFBundleDevelopmentRegion: ar
         CFBundleLocalizations:
           - ar
+        # Injected from Config/Secrets.xcconfig at build time.
+        SUPABASE_HOST: $(SUPABASE_HOST)
+        SUPABASE_ANON_KEY: $(SUPABASE_ANON_KEY)
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
     settings:

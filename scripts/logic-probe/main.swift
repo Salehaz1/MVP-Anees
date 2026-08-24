@@ -165,6 +165,7 @@ if let encoded = try? JSONEncoder.anees.encode(fixture),
 section("Auth errors · every case has an Arabic message")
 let allErrors: [AuthError] = [
     .invalidCredentials, .emailAlreadyRegistered, .weakPassword,
+    .emailConfirmationRequired, .rateLimited,
     .network, .sessionExpired, .unknown("x")
 ]
 expect("all have descriptions", allErrors.allSatisfy { $0.errorDescription?.isEmpty == false })
@@ -356,6 +357,35 @@ await staleLaunch.restore()
 expectEqual("phase", phaseName(await staleLaunch.phase), "onboarding")
 expect("store cleared", expiredStore.load() == nil)
 expect("no parent", await staleLaunch.parent == nil)
+
+section("Validation is stricter than Supabase, never looser")
+// Supabase rejects passwords under 6 characters (verified against the live API).
+// The client requiring 8 means a password the form accepts is always one the
+// server accepts too. If this ever inverts, users hit a server error the form
+// told them was fine.
+expect("client minimum >= server minimum", Validation.minimumPasswordLength >= 6)
+
+section("Supabase error bodies decode across GoTrue shapes")
+// Real responses captured from the project's own API.
+let invalidCredentialsBody = Data(#"{"code":400,"error_code":"invalid_credentials","msg":"Invalid login credentials"}"#.utf8)
+let parsedInvalid = SupabaseErrorBody.decode(from: invalidCredentialsBody)
+expectEqual("reads error_code", parsedInvalid.code ?? "", "invalid_credentials")
+expectEqual("reads msg", parsedInvalid.message ?? "", "Invalid login credentials")
+
+let weakPasswordBody = Data(#"{"code":422,"error_code":"weak_password","msg":"Password should be at least 6 characters."}"#.utf8)
+let parsedWeak = SupabaseErrorBody.decode(from: weakPasswordBody)
+expectEqual("reads weak_password", parsedWeak.code ?? "", "weak_password")
+
+// Older GoTrue and PostgREST use different field names.
+let legacyBody = Data(#"{"error":"invalid_grant","error_description":"Bad credentials"}"#.utf8)
+let parsedLegacy = SupabaseErrorBody.decode(from: legacyBody)
+expectEqual("falls back to error", parsedLegacy.code ?? "", "invalid_grant")
+expectEqual("falls back to error_description", parsedLegacy.message ?? "", "Bad credentials")
+
+let postgrestBody = Data(#"{"code":"42501","message":"permission denied"}"#.utf8)
+expectEqual("reads PostgREST code", SupabaseErrorBody.decode(from: postgrestBody).code ?? "", "42501")
+
+expect("survives non-JSON", SupabaseErrorBody.decode(from: Data("not json".utf8)).code == nil)
 
 // ─────────────────────────────────────────────────────────────
 print("\n\(checks) checks")

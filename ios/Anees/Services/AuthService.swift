@@ -25,6 +25,11 @@ enum AuthError: LocalizedError, Equatable {
     case invalidCredentials
     case emailAlreadyRegistered
     case weakPassword
+    /// The account exists but the email has not been confirmed yet. Supabase is
+    /// configured with `mailer_autoconfirm` off, so signup creates a user with
+    /// no session until the link in the email is clicked.
+    case emailConfirmationRequired
+    case rateLimited
     case network
     case sessionExpired
     case unknown(String)
@@ -37,6 +42,10 @@ enum AuthError: LocalizedError, Equatable {
             return "هذا البريد الإلكتروني مسجّل بالفعل. جرّب تسجيل الدخول"
         case .weakPassword:
             return "كلمة المرور ضعيفة. اختر كلمة مرور أطول"
+        case .emailConfirmationRequired:
+            return "أرسلنا رابط تأكيد إلى بريدك. افتحه لتفعيل الحساب ثم سجّل الدخول"
+        case .rateLimited:
+            return "محاولات كثيرة. انتظر قليلًا ثم حاول مرة أخرى"
         case .network:
             return "تعذّر الاتصال. تحقق من الإنترنت وحاول مرة أخرى"
         case .sessionExpired:
