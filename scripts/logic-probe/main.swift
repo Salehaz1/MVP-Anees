@@ -1,0 +1,367 @@
+// Executable assertions over the app's pure logic.
+//
+// Mirrors the intent of ios/AneesTests/, which cannot run until Xcode is
+// installed (neither XCTest nor Swift Testing ships with Command Line Tools).
+// Compiled against the real sources by scripts/verify-logic.sh, so it cannot
+// drift from the code it checks.
+import Foundation
+
+var failures = 0
+var checks = 0
+
+func expect(_ label: String, _ condition: Bool) {
+    checks += 1
+    if condition {
+        print("  pass  \(label)")
+    } else {
+        print("  FAIL  \(label)")
+        failures += 1
+    }
+}
+
+func expectEqual<T: Equatable>(_ label: String, _ actual: T, _ expected: T) {
+    checks += 1
+    if actual == expected {
+        print("  pass  \(label) → \(actual)")
+    } else {
+        print("  FAIL  \(label) → got \(actual), expected \(expected)")
+        failures += 1
+    }
+}
+
+func section(_ title: String) { print("\n\(title)") }
+
+// ─────────────────────────────────────────────────────────────
+section("Locale · Western digits, not Eastern Arabic-Indic")
+expectEqual("48", 48.arabicCount, "48")
+expectEqual("1234", 1234.arabicCount, "1,234")
+let eastern = CharacterSet(charactersIn: "٠١٢٣٤٥٦٧٨٩")
+expect("no ٠-٩ leak", [7.arabicCount, 0.87.arabicPercent, 1234.arabicCount]
+    .allSatisfy { $0.rangeOfCharacter(from: eastern) == nil })
+
+section("Locale · percentages use % not ٪, and clamp")
+expectEqual("0.87", 0.87.arabicPercent, "87%")
+expectEqual("0.60", 0.6.arabicPercent, "60%")
+expectEqual("above 1", 1.4.arabicPercent, "100%")
+expectEqual("below 0", (-0.2).arabicPercent, "0%")
+
+section("Locale · week starts Saturday")
+expectEqual("firstWeekday", AppLocale.calendar.firstWeekday, 7)
+expectEqual("first symbol", AppLocale.weekdaySymbols.first ?? "", "سبت")
+expectEqual("symbol count", AppLocale.weekdaySymbols.count, 7)
+
+// ─────────────────────────────────────────────────────────────
+section("Bidi · neutral runs are isolated")
+expect("FSI prefix", "3 / 10".bidiIsolated.hasPrefix("\u{2068}"))
+expect("PDI suffix", "3 / 10".bidiIsolated.hasSuffix("\u{2069}"))
+expect("LRI for email", "a@b.com".forcedLTR.hasPrefix("\u{2066}"))
+expect("content preserved", "3 / 10".bidiIsolated.contains("3 / 10"))
+
+section("Icons · directional symbols stay semantic")
+expectEqual("back", AppIcons.back, "chevron.backward")
+expectEqual("next", AppIcons.next, "chevron.forward")
+expect("none visually absolute", [AppIcons.back, AppIcons.next, AppIcons.backArrow, AppIcons.nextArrow]
+    .allSatisfy { !$0.contains(".left") && !$0.contains(".right") })
+
+// ─────────────────────────────────────────────────────────────
+section("Validation · email")
+expect("rejects empty", Validation.email("") != nil)
+expect("rejects no @", Validation.email("sara.anees.app") != nil)
+expect("rejects no domain dot", Validation.email("sara@anees") != nil)
+expect("rejects double @", Validation.email("a@b@c.com") != nil)
+expect("rejects spaces", Validation.email("sa ra@anees.app") != nil)
+expect("rejects empty local", Validation.email("@anees.app") != nil)
+expect("rejects 1-char tld", Validation.email("sara@anees.a") != nil)
+expect("rejects numeric tld", Validation.email("sara@anees.12") != nil)
+expect("accepts plain", Validation.email("sara@anees.app") == nil)
+expect("accepts subdomain", Validation.email("sara@mail.anees.app") == nil)
+expect("accepts plus tag", Validation.email("sara+kids@anees.app") == nil)
+
+section("Validation · password")
+expect("rejects empty", Validation.password("") != nil)
+expect("rejects short", Validation.password("abc123") != nil)
+expect("accepts 8 chars", Validation.password("anees123") == nil)
+expect("confirmation must match", Validation.passwordConfirmation("abc", matches: "xyz") != nil)
+expect("confirmation matches", Validation.passwordConfirmation("anees123", matches: "anees123") == nil)
+expect("empty confirmation rejected", Validation.passwordConfirmation("", matches: "anees123") != nil)
+
+section("Validation · names and age")
+expect("rejects empty name", Validation.name("") != nil)
+expect("rejects whitespace-only", Validation.name("   ") != nil)
+expect("rejects 1 char", Validation.name("س") != nil)
+expect("accepts Arabic name", Validation.name("سارة") == nil)
+expect("rejects age 5", Validation.childAge(5) != nil)
+expect("rejects age 12", Validation.childAge(12) != nil)
+expect("accepts age 6", Validation.childAge(6) == nil)
+expect("accepts age 11", Validation.childAge(11) == nil)
+
+section("Validation · messages are Arabic and actionable")
+let messages = [
+    Validation.email(""), Validation.email("bad"),
+    Validation.password(""), Validation.password("short"),
+    Validation.name(""), Validation.childAge(3)
+].compactMap { $0 }
+expect("all produced", messages.count == 6)
+expect("all Arabic", messages.allSatisfy { message in
+    message.unicodeScalars.contains { (0x0600...0x06FF).contains($0.value) }
+})
+
+// ─────────────────────────────────────────────────────────────
+section("Models · LearningModule integrity")
+expectEqual("available count", LearningModule.available.count, 6)
+expect("voiceBuddy excluded", !LearningModule.available.contains(.voiceBuddy))
+expect("ids unique", Set(LearningModule.allCases.map(\.id)).count == LearningModule.allCases.count)
+expect("all have Arabic titles", LearningModule.allCases.allSatisfy { module in
+    module.title.unicodeScalars.contains { (0x0600...0x06FF).contains($0.value) }
+})
+expect("all have icons", LearningModule.allCases.allSatisfy { !$0.icon.isEmpty })
+
+section("Models · Child clamps progress")
+let overflowed = Child(id: "c", parentId: "p", name: "سارة", age: 8,
+                       avatar: .cat, level: .beginner, levelProgress: 1.7)
+expectEqual("clamped high", overflowed.levelProgress, 1.0)
+let negative = Child(id: "c", parentId: "p", name: "سارة", age: 8,
+                     avatar: .cat, level: .beginner, levelProgress: -0.5)
+expectEqual("clamped low", negative.levelProgress, 0.0)
+expect("summary is Arabic", overflowed.summary.contains("سنوات"))
+
+section("Models · enums are stable storage keys")
+expectEqual("level raw", LearningLevel.beginner.rawValue, "beginner")
+expectEqual("avatar raw", Avatar.owl.rawValue, "owl")
+expect("levels unique", Set(LearningLevel.allCases.map(\.rawValue)).count == 3)
+expect("avatars unique", Set(Avatar.allCases.map(\.rawValue)).count == Avatar.allCases.count)
+
+// ─────────────────────────────────────────────────────────────
+section("Session store · round-trips through memory")
+let fixtureParent = Parent(id: "p1", name: "أم سارة", email: "sara@anees.app")
+let fixture = AuthSession(
+    accessToken: "a", refreshToken: "r",
+    expiresAt: Date.now.addingTimeInterval(3600), parent: fixtureParent
+)
+let store = InMemorySessionStore()
+expect("starts empty", store.load() == nil)
+try? store.save(fixture)
+expectEqual("saved token", store.load()?.accessToken ?? "", "a")
+expectEqual("saved parent", store.load()?.parent.name ?? "", "أم سارة")
+try? store.clear()
+expect("cleared", store.load() == nil)
+
+section("Session · expiry is honoured")
+let expired = AuthSession(accessToken: "a", refreshToken: "r",
+                          expiresAt: Date.now.addingTimeInterval(-60), parent: fixtureParent)
+expect("expired detected", expired.isExpired)
+expect("valid not expired", !fixture.isExpired)
+
+section("Session · encodes and decodes")
+if let encoded = try? JSONEncoder.anees.encode(fixture),
+   let decoded = try? JSONDecoder.anees.decode(AuthSession.self, from: encoded) {
+    expectEqual("round-trip token", decoded.accessToken, fixture.accessToken)
+    expectEqual("round-trip email", decoded.parent.email, fixture.parent.email)
+} else {
+    expect("round-trip", false)
+}
+
+// ─────────────────────────────────────────────────────────────
+section("Auth errors · every case has an Arabic message")
+let allErrors: [AuthError] = [
+    .invalidCredentials, .emailAlreadyRegistered, .weakPassword,
+    .network, .sessionExpired, .unknown("x")
+]
+expect("all have descriptions", allErrors.allSatisfy { $0.errorDescription?.isEmpty == false })
+expect("all Arabic", allErrors.allSatisfy { error in
+    (error.errorDescription ?? "").unicodeScalars.contains { (0x0600...0x06FF).contains($0.value) }
+})
+// Telling the user which half was wrong turns login into an enumeration oracle.
+expect("credentials error names neither field", {
+    let message = AuthError.invalidCredentials.errorDescription ?? ""
+    return message.contains("أو")
+}())
+
+// ─────────────────────────────────────────────────────────────
+// The onboarding journey is entirely driven by AppSession.phase, so these
+// transitions are the flow. Verifying them here means the whole Phase 4 journey
+// is checked end to end without a simulator.
+
+func phaseName(_ phase: AppSession.Phase) -> String {
+    switch phase {
+    case .launching:         return "launching"
+    case .onboarding:        return "onboarding"
+    case .unauthenticated:   return "unauthenticated"
+    case .needsChildProfile: return "needsChildProfile"
+    case .selectingChild:    return "selectingChild"
+    case .active:            return "active"
+    }
+}
+
+func makeSession(store: SessionStore = InMemorySessionStore()) async -> AppSession {
+    let suite = "anees.probe.\(UUID().uuidString)"
+    let defaults = UserDefaults(suiteName: suite)!
+    defaults.removePersistentDomain(forName: suite)
+    return await MainActor.run {
+        AppSession(
+            auth: MockAuthService(latency: .milliseconds(1)),
+            store: store,
+            defaults: defaults
+        )
+    }
+}
+
+section("AppSession · first launch routes to onboarding")
+let firstRun = await makeSession()
+await firstRun.restore()
+expectEqual("phase", phaseName(await firstRun.phase), "onboarding")
+await MainActor.run { firstRun.completeOnboarding() }
+expectEqual("after onboarding", phaseName(await firstRun.phase), "unauthenticated")
+
+section("AppSession · sign-in with children lands on the picker")
+let withChildren = await makeSession()
+await withChildren.restore()
+await MainActor.run { withChildren.completeOnboarding() }
+do {
+    try await withChildren.signIn(
+        email: MockAuthService.demoEmail,
+        password: MockAuthService.demoPassword
+    )
+    expectEqual("phase", phaseName(await withChildren.phase), "selectingChild")
+    expectEqual("children loaded", await withChildren.children.count, 2)
+    expectEqual("parent set", await withChildren.parent?.email ?? "", MockAuthService.demoEmail)
+} catch {
+    expect("sign-in succeeded", false)
+}
+
+section("AppSession · wrong password is rejected")
+let badPassword = await makeSession()
+do {
+    try await badPassword.signIn(email: MockAuthService.demoEmail, password: "wrong-password")
+    expect("should have thrown", false)
+} catch let error as AuthError {
+    expectEqual("error", error, AuthError.invalidCredentials)
+} catch {
+    expect("threw AuthError", false)
+}
+
+section("AppSession · unknown email is rejected identically")
+let unknownEmail = await makeSession()
+do {
+    try await unknownEmail.signIn(email: "nobody@anees.app", password: "anees1234")
+    expect("should have thrown", false)
+} catch let error as AuthError {
+    // Same error as a wrong password, on purpose — a different one would reveal
+    // which addresses have accounts.
+    expectEqual("error", error, AuthError.invalidCredentials)
+} catch {
+    expect("threw AuthError", false)
+}
+
+section("AppSession · new account has no children yet")
+let fresh = await makeSession()
+do {
+    try await fresh.register(name: "أبو خالد", email: "khalid@anees.app", password: "anees1234")
+    expectEqual("phase", phaseName(await fresh.phase), "needsChildProfile")
+    expectEqual("no children", await fresh.children.count, 0)
+} catch {
+    expect("register succeeded", false)
+}
+
+section("AppSession · duplicate email is rejected")
+let duplicate = await makeSession()
+do {
+    try await duplicate.register(
+        name: "شخص آخر",
+        email: MockAuthService.demoEmail,
+        password: "anees1234"
+    )
+    expect("should have thrown", false)
+} catch let error as AuthError {
+    expectEqual("error", error, AuthError.emailAlreadyRegistered)
+} catch {
+    expect("threw AuthError", false)
+}
+
+section("AppSession · creating a child activates it")
+let creating = await makeSession()
+do {
+    try await creating.register(name: "أم نورة", email: "noura@anees.app", password: "anees1234")
+    var draft = NewChildDraft()
+    draft.name = "نورة"
+    draft.age = 7
+    draft.avatar = .rabbit
+    draft.level = .beginner
+    try await creating.createChild(draft)
+    expectEqual("phase", phaseName(await creating.phase), "active")
+    expectEqual("child stored", await creating.children.count, 1)
+    expectEqual("child name", await creating.children.first?.name ?? "", "نورة")
+} catch {
+    expect("child creation succeeded", false)
+}
+
+section("AppSession · switching child returns to the picker, not to login")
+let switching = await makeSession()
+do {
+    try await switching.signIn(
+        email: MockAuthService.demoEmail,
+        password: MockAuthService.demoPassword
+    )
+    let child = await switching.children[0]
+    await MainActor.run { switching.select(child) }
+    expectEqual("selected", phaseName(await switching.phase), "active")
+    await MainActor.run { switching.deselectChild() }
+    expectEqual("back to picker", phaseName(await switching.phase), "selectingChild")
+    expect("still signed in", await switching.parent != nil)
+} catch {
+    expect("sign-in succeeded", false)
+}
+
+section("AppSession · sign-out clears everything")
+let signingOut = await makeSession()
+do {
+    try await signingOut.signIn(
+        email: MockAuthService.demoEmail,
+        password: MockAuthService.demoPassword
+    )
+    await signingOut.signOut()
+    expectEqual("phase", phaseName(await signingOut.phase), "unauthenticated")
+    expect("parent cleared", await signingOut.parent == nil)
+    expect("children cleared", await signingOut.children.isEmpty)
+} catch {
+    expect("sign-in succeeded", false)
+}
+
+section("AppSession · a saved session survives relaunch")
+let sharedStore = InMemorySessionStore()
+let firstLaunch = await makeSession(store: sharedStore)
+do {
+    try await firstLaunch.signIn(
+        email: MockAuthService.demoEmail,
+        password: MockAuthService.demoPassword
+    )
+    expect("session persisted", sharedStore.load() != nil)
+
+    let relaunched = await makeSession(store: sharedStore)
+    await relaunched.restore()
+    expectEqual("restored phase", phaseName(await relaunched.phase), "selectingChild")
+    expectEqual("restored parent", await relaunched.parent?.email ?? "", MockAuthService.demoEmail)
+} catch {
+    expect("sign-in succeeded", false)
+}
+
+section("AppSession · an expired session is discarded, not restored")
+let expiredStore = InMemorySessionStore(initial: AuthSession(
+    accessToken: "stale", refreshToken: "stale",
+    expiresAt: Date.now.addingTimeInterval(-3600),
+    parent: fixtureParent
+))
+let staleLaunch = await makeSession(store: expiredStore)
+await staleLaunch.restore()
+expectEqual("phase", phaseName(await staleLaunch.phase), "onboarding")
+expect("store cleared", expiredStore.load() == nil)
+expect("no parent", await staleLaunch.parent == nil)
+
+// ─────────────────────────────────────────────────────────────
+print("\n\(checks) checks")
+if failures == 0 {
+    print("PASS — all logic checks passed.")
+} else {
+    print("FAIL — \(failures) check(s) failed.")
+    exit(1)
+}
