@@ -36,6 +36,18 @@ final class AppSession: ObservableObject {
 
     private var session: AuthSession?
 
+    /// Client for the Anees backend.
+    ///
+    /// Reads the token from the live session on each call rather than capturing
+    /// it, so a refreshed session is picked up without rebuilding anything.
+    private(set) lazy var api: AneesAPI = AneesAPI { [weak self] in
+        await self?.accessToken
+    }
+
+    private var accessToken: String? {
+        session?.accessToken
+    }
+
     private static let onboardingSeenKey = "anees.onboarding.seen"
 
     init(
@@ -119,6 +131,26 @@ final class AppSession: ObservableObject {
     /// child" action, distinct from logout.
     func deselectChild() {
         phase = children.isEmpty ? .needsChildProfile : .selectingChild
+    }
+
+    /// Re-reads the active child so streak, points, and level progress reflect
+    /// activity finished since the screen was opened.
+    ///
+    /// Failures are swallowed: this runs on pull-to-refresh and on returning to
+    /// the home screen, and an error banner over slightly stale numbers would be
+    /// worse than the stale numbers.
+    func refreshActiveChild() async {
+        guard case .active(let current) = phase, let parentId = parent?.id else { return }
+
+        do {
+            let latest = try await auth.children(forParent: parentId)
+            children = latest
+            if let updated = latest.first(where: { $0.id == current.id }) {
+                phase = .active(updated)
+            }
+        } catch {
+            // Keep showing what we have.
+        }
     }
 
     // MARK: - Internals

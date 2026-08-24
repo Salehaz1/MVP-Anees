@@ -36,6 +36,12 @@ targets:
         # Injected from Config/Secrets.xcconfig at build time.
         SUPABASE_HOST: $(SUPABASE_HOST)
         SUPABASE_ANON_KEY: $(SUPABASE_ANON_KEY)
+        API_HOST: $(API_HOST)
+        # Local development talks to uvicorn over plain HTTP on loopback, which
+        # ATS blocks by default. Scoped to localhost only — every other host
+        # still requires HTTPS, so this cannot weaken the shipped app.
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
     settings:
