@@ -11,10 +11,10 @@ from datetime import date, datetime
 from fastapi import APIRouter, Depends, Query, Request
 from pydantic import Field
 
-from app.core.errors import NotImplementedYetError
 from app.core.security import CurrentUser, current_user
 from app.models import AneesModel, LearningLevel
 from app.services.achievement_service import AchievementService
+from app.services.progress_service import ProgressService
 from app.services.base import service_context
 
 router = APIRouter(prefix="/progress", tags=["progress"])
@@ -27,19 +27,30 @@ class ModuleProgress(AneesModel):
 
 class DailyActivity(AneesModel):
     day: date
+    #: Saturday-first Arabic weekday label, matching the chart column order.
+    label: str
     activities: int = Field(ge=0)
     minutes: int = Field(ge=0)
 
 
-class CommonError(AneesModel):
-    """A mistake the child repeats — the "أكثر الأخطاء تكرارًا" panel.
+class ErrorExample(AneesModel):
+    wrong: str
+    correct: str
 
-    More actionable than a score: it tells a parent what to practise.
+
+class CommonError(AneesModel):
+    """A rule the child keeps missing — the "أكثر الأخطاء تكرارًا" panel.
+
+    Grouped by category rather than by word. Knowing a child wrote الى wrong
+    once is noise; knowing they miss hamza fourteen times is something to
+    practise, which is why `hint` says what to do about it.
     """
 
-    correct: str
-    wrong: str
+    category: str
+    title: str
+    hint: str
     occurrences: int = Field(ge=1)
+    examples: list[ErrorExample] = []
 
 
 class Achievement(AneesModel):
@@ -69,15 +80,18 @@ class ChildProgress(AneesModel):
     handwriting: ModuleProgress
     reading: ModuleProgress
     games_played: int = Field(ge=0)
+    best_game_accuracy: int = Field(ge=0, le=100)
     stories_created: int = Field(ge=0)
 
     weekly_activity: list[DailyActivity] = []
     common_errors: list[CommonError] = []
     achievements_earned: int = Field(ge=0)
+    total_minutes: int = Field(ge=0)
 
 
 @router.get("/child/{child_id}", response_model=ChildProgress, summary="Parent dashboard")
 async def child_progress(
+    request: Request,
     child_id: str,
     user: CurrentUser = Depends(current_user),
 ) -> ChildProgress:
@@ -87,7 +101,35 @@ async def child_progress(
     the numbers are all from the same instant and cannot disagree with each
     other.
     """
-    raise NotImplementedYetError()
+    service = ProgressService(service_context(request, user))
+    data = await service.child_progress(child_id)
+
+    return ChildProgress(
+        child_id=data.child_id,
+        name=data.name,
+        age=data.age,
+        level=LearningLevel(data.level),
+        points=data.points,
+        streak_days=data.streak_days,
+        level_progress=data.level_progress,
+        writing=ModuleProgress(**vars(data.writing)),
+        pronunciation=ModuleProgress(**vars(data.pronunciation)),
+        handwriting=ModuleProgress(**vars(data.handwriting)),
+        reading=ModuleProgress(**vars(data.reading)),
+        games_played=data.games_played,
+        best_game_accuracy=data.best_game_accuracy,
+        stories_created=data.stories_created,
+        weekly_activity=[
+            DailyActivity(
+                day=item.day, label=item.label,
+                activities=item.activities, minutes=item.minutes,
+            )
+            for item in data.weekly_activity
+        ],
+        common_errors=[CommonError(**item) for item in data.common_errors],
+        achievements_earned=data.achievements_earned,
+        total_minutes=data.total_minutes,
+    )
 
 
 @router.get("/achievements", response_model=list[Achievement], summary="Achievements")

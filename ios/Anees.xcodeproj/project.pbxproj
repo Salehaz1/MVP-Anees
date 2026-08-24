@@ -44,6 +44,7 @@
 		A85349A8404336422B286553 /* LibraryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8620CE7B14D67C50583DFD8A /* LibraryView.swift */; };
 		AB4E75C4686DF514453FAC10 /* AneesUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA24C5077DDAC3328EEDE251 /* AneesUITests.swift */; };
 		B98579F2A49868C91A1D682F /* SessionStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 72600A767D0455B1D8134FBC /* SessionStore.swift */; };
+		BDD96BA924B2E6F1DD1C23D4 /* ParentDashboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE73FF0936AF6AC1F5CF57C3 /* ParentDashboardView.swift */; };
 		C0CBEC1F4D421F4EC8A8FD2B /* AneesApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7AFE278564CB8826A1823DF2 /* AneesApp.swift */; };
 		C5DBCE846B8E2A34D6F893B2 /* AppColors.swift in Sources */ = {isa = PBXBuildFile; fileRef = 386029DBCC17A740E34E7F4B /* AppColors.swift */; };
 		CC042C5354B967099F4C5275 /* AppControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 395F4E457FE3947BC57E8565 /* AppControls.swift */; };
@@ -128,6 +129,7 @@
 		C4641D618D5F32FB5931DE5C /* AppSessionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSessionTests.swift; sourceTree = "<group>"; };
 		CA24C5077DDAC3328EEDE251 /* AneesUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AneesUITests.swift; sourceTree = "<group>"; };
 		CA57F4D15DD4025FA8CE46E0 /* DesignSystemGallery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignSystemGallery.swift; sourceTree = "<group>"; };
+		CE73FF0936AF6AC1F5CF57C3 /* ParentDashboardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ParentDashboardView.swift; sourceTree = "<group>"; };
 		D03D43FBE3A105E280F89271 /* MockAuthService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MockAuthService.swift; sourceTree = "<group>"; };
 		D3EDB862EEBFAF07E32195EA /* CreateChildProfileViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CreateChildProfileViewModel.swift; sourceTree = "<group>"; };
 		D8C309C921DB5FC2274A099F /* AuthService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthService.swift; sourceTree = "<group>"; };
@@ -289,6 +291,14 @@
 			path = Anees;
 			sourceTree = "<group>";
 		};
+		AD4565234D59F7034791D5DF /* ParentDashboard */ = {
+			isa = PBXGroup;
+			children = (
+				CE73FF0936AF6AC1F5CF57C3 /* ParentDashboardView.swift */,
+			);
+			path = ParentDashboard;
+			sourceTree = "<group>";
+		};
 		C2F396123DBDAFA659FC74F2 /* DesignSystem */ = {
 			isa = PBXGroup;
 			children = (
@@ -316,6 +326,7 @@
 				885C87FFC67AF1376DA0BDD7 /* Home */,
 				18D63698DA2D68F43515F9B4 /* Library */,
 				1B56B2B25A829671492668F8 /* Onboarding */,
+				AD4565234D59F7034791D5DF /* ParentDashboard */,
 				862742F0D39A7FDE3F1539D5 /* Splash */,
 			);
 			path = Features;
@@ -503,6 +514,7 @@
 				99D5FA76B7A8439D3D1FA2ED /* MockAuthService.swift in Sources */,
 				47412D50832FAD3FA45C9AC3 /* OnboardingView.swift in Sources */,
 				D9BE1E5AB341D347ADB7AAF5 /* Parent.swift in Sources */,
+				BDD96BA924B2E6F1DD1C23D4 /* ParentDashboardView.swift in Sources */,
 				41B566D9B665BBB402CC645B /* RegisterView.swift in Sources */,
 				85B2BF5C1817C48F10146459 /* RightToLeft.swift in Sources */,
 				3CF50EEE16377CE48068ECAA /* RootView.swift in Sources */,

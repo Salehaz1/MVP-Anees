@@ -222,3 +222,63 @@ struct Achievement: Decodable, Sendable, Identifiable {
 
     var id: String { code }
 }
+
+
+// MARK: - لوحة الأهل
+
+struct ModuleProgress: Decodable, Sendable {
+    let attempts: Int
+    let averageScore: Int
+}
+
+struct DailyActivity: Decodable, Sendable, Identifiable {
+    let day: String
+    /// Saturday-first Arabic weekday label, computed server-side so the chart
+    /// and its axis cannot disagree about which column is which day.
+    let label: String
+    let activities: Int
+    let minutes: Int
+
+    var id: String { day }
+}
+
+struct ErrorExample: Decodable, Sendable, Identifiable {
+    let wrong: String
+    let correct: String
+
+    var id: String { "\(wrong)→\(correct)" }
+}
+
+struct CommonError: Decodable, Sendable, Identifiable {
+    let category: String
+    let title: String
+    /// What a parent can do about it. A count alone is a report card.
+    let hint: String
+    let occurrences: Int
+    let examples: [ErrorExample]
+
+    var id: String { category }
+}
+
+struct ChildProgress: Decodable, Sendable {
+    let childId: String
+    let name: String
+    let age: Int
+    let level: String
+    let points: Int
+    let streakDays: Int
+    let levelProgress: Double
+
+    let writing: ModuleProgress
+    let pronunciation: ModuleProgress
+    let handwriting: ModuleProgress
+    let reading: ModuleProgress
+    let gamesPlayed: Int
+    let bestGameAccuracy: Int
+    let storiesCreated: Int
+
+    let weeklyActivity: [DailyActivity]
+    let commonErrors: [CommonError]
+    let achievementsEarned: Int
+    let totalMinutes: Int
+}

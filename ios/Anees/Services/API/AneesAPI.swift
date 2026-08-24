@@ -147,6 +147,12 @@ actor AneesAPI {
         )
     }
 
+    // MARK: - لوحة الأهل
+
+    func childProgress(childId: String) async throws -> ChildProgress {
+        try await get("progress/child/\(childId)")
+    }
+
     // MARK: - إنجازاتي
 
     func achievements(childId: String) async throws -> [Achievement] {
