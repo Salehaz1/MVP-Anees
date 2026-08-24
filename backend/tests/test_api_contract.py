@@ -72,26 +72,47 @@ def test_unauthenticated_errors_are_arabic_and_shaped(settings):
     assert any("؀" <= ch <= "ۿ" for ch in body["message"]), body["message"]
 
 
-def test_unimplemented_routes_answer_501_not_404(settings, auth_headers, primed_jwks):
-    """A route whose phase has not landed must say "not implemented", not
-    "not found".
+# Routes whose phase has not landed yet. Each must still answer 501 rather than
+# 404 — the contract is real and published, the server has not caught up. Remove
+# an entry when its phase ships; the test fails either way if the list is wrong.
+PENDING_ROUTES = {
+    "/api/v1/progress/child/{child_id}",   # Phase 17, parent dashboard
+    "/api/v1/progress/achievements",       # Phase 16, achievements
+}
 
-    404 tells a client its URL is wrong and invites someone to go looking for
-    the right one. 501 says the contract is real and the server will catch up.
 
-    Uses game/start, which is Phase 13. As each phase lands this test should be
-    pointed at the next outstanding route; when none are left it can go.
+def test_all_six_learning_modules_are_implemented(settings, auth_headers, primed_jwks):
+    """Nothing outside the known-pending set may answer 501.
+
+    This replaces the earlier test that pointed at one specific pending route
+    and had to be re-aimed after every phase. Driving it from a declared set
+    catches both directions: a module that regresses to unimplemented, and a
+    route left off the list after its phase shipped.
     """
     app = create_app(settings)
-    with TestClient(app) as client:
-        response = client.post(
-            "/api/v1/game/start",
-            headers=auth_headers,
-            json={"child_id": "abc"},
-        )
+    unexpected: list[str] = []
 
-    assert response.status_code == 501
-    assert response.json()["code"] == "not_implemented"
+    with TestClient(app) as client:
+        for method, path in _operations(app):
+            if path in PUBLIC_PATHS or path in PENDING_ROUTES:
+                continue
+            response = _call(client, method, path, headers=auth_headers, json={})
+            if response.status_code == 501:
+                unexpected.append(f"{method} {path}")
+
+    assert not unexpected, "unexpectedly unimplemented: " + "; ".join(unexpected)
+
+
+def test_pending_routes_answer_501_not_404(settings, auth_headers, primed_jwks):
+    """A route whose phase has not landed says "not implemented", not "not
+    found". 404 would tell a client its URL is wrong."""
+    app = create_app(settings)
+
+    with TestClient(app) as client:
+        for path in PENDING_ROUTES:
+            response = _call(client, "GET", path, headers=auth_headers,
+                             params={"child_id": "abc"})
+            assert response.status_code == 501, f"{path} → {response.status_code}"
 
 
 def test_authenticated_identity_is_echoed(settings, make_token, primed_jwks):

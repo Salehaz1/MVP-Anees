@@ -1,17 +1,14 @@
-"""لعبة الكلمات — word game.
-
-Contract fixed in Phase 6; implemented in Phase 13 over the existing
-`src/aneeswordgame.py`.
-"""
+"""لعبة الكلمات — the Arabic word game."""
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from pydantic import Field
 
-from app.core.errors import NotImplementedYetError
 from app.core.security import CurrentUser, current_user
 from app.models import AneesModel, ChildScopedRequest
+from app.services.base import service_context
+from app.services.game_service import GameService
 
 router = APIRouter(prefix="/game", tags=["game"])
 
@@ -62,30 +59,71 @@ class GameSummary(AneesModel):
     questions_correct: int
     score: int = Field(ge=0)
     accuracy: int = Field(ge=0, le=100)
+    feedback: str = ""
     achievements_unlocked: list[str] = []
 
 
 @router.post("/start", response_model=GameSession, summary="Start a round")
 async def start(
+    request: Request,
     payload: GameStartRequest,
     user: CurrentUser = Depends(current_user),
 ) -> GameSession:
-    raise NotImplementedYetError()
+    """Opens a round.
+
+    Questions come from a shared cache keyed on the curated word bank, so a warm
+    cache serves a round without a single model call.
+    """
+    service = GameService(service_context(request, user), request.app.state.word_bank)
+    session = await service.start(payload.child_id, payload.question_count)
+    return GameSession(
+        session_id=session.session_id,
+        questions=[
+            GameQuestion(id=q.id, question=q.question, options=q.options)
+            for q in session.questions
+        ],
+    )
 
 
 @router.post("/answer", response_model=GameAnswerResponse, summary="Submit one answer")
 async def answer(
+    request: Request,
     payload: GameAnswerRequest,
     user: CurrentUser = Depends(current_user),
 ) -> GameAnswerResponse:
-    """Graded server-side, and the score is derived from what the server
-    recorded — never from a total the client reports."""
-    raise NotImplementedYetError()
+    """Grades one answer against the key stored when the round opened."""
+    service = GameService(service_context(request, user), request.app.state.word_bank)
+    outcome = await service.answer(
+        payload.session_id, payload.question_id, payload.selected
+    )
+    return GameAnswerResponse(
+        is_correct=outcome.is_correct,
+        correct_answer=outcome.correct_answer,
+        points_awarded=outcome.points_awarded,
+    )
 
 
 @router.post("/complete", response_model=GameSummary, summary="Finish a round")
 async def complete(
+    request: Request,
     payload: GameCompleteRequest,
     user: CurrentUser = Depends(current_user),
 ) -> GameSummary:
-    raise NotImplementedYetError()
+    """Closes the round.
+
+    The score is derived from the per-answer rows the server recorded, never
+    from a total the client reports.
+    """
+    service = GameService(service_context(request, user), request.app.state.word_bank)
+    summary = await service.complete(
+        payload.session_id, duration_seconds=payload.duration_seconds
+    )
+    return GameSummary(
+        session_id=summary.session_id,
+        questions_total=summary.questions_total,
+        questions_correct=summary.questions_correct,
+        score=summary.score,
+        accuracy=summary.accuracy,
+        feedback=summary.feedback,
+        achievements_unlocked=summary.achievements_unlocked,
+    )
