@@ -79,14 +79,13 @@ def test_unimplemented_routes_answer_501_not_404(settings, auth_headers, primed_
     404 tells a client its URL is wrong and invites someone to go looking for
     the right one. 501 says the contract is real and the server will catch up.
 
-    Uses reading/generate, which is Phase 11. As each phase lands this test
-    should be pointed at the next outstanding route; when none are left it
-    can go.
+    Uses game/start, which is Phase 13. As each phase lands this test should be
+    pointed at the next outstanding route; when none are left it can go.
     """
     app = create_app(settings)
     with TestClient(app) as client:
         response = client.post(
-            "/api/v1/reading/generate",
+            "/api/v1/game/start",
             headers=auth_headers,
             json={"child_id": "abc"},
         )

@@ -75,6 +75,14 @@ class Settings(BaseSettings):
     # pronunciation model: startup cost that most work does not need.
     handwriting_model_enabled: bool = False
 
+    # --- Story retrieval ----------------------------------------------------
+
+    # Mirrors StoryGenerator's search_type: 1 vector, 2 BM25, 3 both,
+    # 4 vector+rerank, 5 all. BM25 is the default because it is pure Python and
+    # needs no model download, so the service is useful immediately. The higher
+    # tiers pull an embedding model and a cross-encoder, several hundred MB each.
+    retrieval_mode: int = 2
+
     # --- CORS ---------------------------------------------------------------
 
     # A native iOS app sends no Origin header, so it needs nothing here. This
