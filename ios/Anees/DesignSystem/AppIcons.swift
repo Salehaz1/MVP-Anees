@@ -60,16 +60,20 @@ enum AppIcons {
 
     // MARK: - Directional
     //
-    // In RTL, "forward" points left and "back" points right. Reading these from
-    // the environment keeps every call site direction-agnostic.
+    // These are the *semantic* SF Symbols: `backward`/`forward` resolve to the
+    // correct visual direction from the environment's layout direction, so they
+    // point left in LTR and right in RTL with no branching at the call site.
+    //
+    // Do not substitute `chevron.left`/`chevron.right` here. Those already
+    // auto-mirror under RTL, so flipping them manually double-flips and lands
+    // back on the wrong direction — a bug that only appears in Arabic and
+    // therefore only in the shipping configuration.
 
-    /// Symbol for moving *back* in a flow, correct for the current layout direction.
-    static func back(_ direction: LayoutDirection) -> String {
-        direction == .rightToLeft ? "chevron.right" : "chevron.left"
-    }
-
-    /// Symbol for moving *forward* in a flow, correct for the current layout direction.
-    static func next(_ direction: LayoutDirection) -> String {
-        direction == .rightToLeft ? "chevron.left" : "chevron.right"
-    }
+    /// Moving *back* in a flow. Points right in Arabic.
+    static let back = "chevron.backward"
+    /// Moving *forward* in a flow. Points left in Arabic.
+    static let next = "chevron.forward"
+    /// Larger arrow variants for standalone navigation controls.
+    static let backArrow = "arrow.backward"
+    static let nextArrow = "arrow.forward"
 }
