@@ -1,0 +1,187 @@
+import Foundation
+
+/// Response shapes from the Anees backend.
+///
+/// These mirror the FastAPI Pydantic models. `JSONDecoder.api` converts
+/// snake_case, so the property names stay Swift-idiomatic without per-field
+/// `CodingKeys`.
+///
+/// Note what is *absent* from every question type: the correct answer. The
+/// backend deliberately withholds it until the child commits, and modelling it
+/// as optional here would invite a future change that started sending it.
+
+// MARK: - Health
+
+struct HealthResponse: Decodable, Sendable {
+    let status: String
+    let service: String
+}
+
+// MARK: - مصحح الكتابة
+
+struct WritingError: Decodable, Sendable, Identifiable {
+    let word: String
+    let correction: String
+    let explanation: String
+
+    var id: String { "\(word)→\(correction)" }
+}
+
+struct WritingCheck: Decodable, Sendable {
+    let originalText: String
+    let correctedText: String
+    let errors: [WritingError]
+    let score: Int
+    let feedback: String
+}
+
+// MARK: - رفيق القراءة
+
+struct VocabularyItem: Decodable, Sendable, Identifiable {
+    let word: String
+    let meaning: String
+
+    var id: String { word }
+}
+
+struct ReadingPassage: Decodable, Sendable {
+    let storyId: String
+    let title: String?
+    let content: String
+    let vocabulary: [VocabularyItem]
+    let level: String
+}
+
+struct ReadingQuestion: Decodable, Sendable, Identifiable {
+    let id: String
+    let question: String
+    let options: [String]
+}
+
+struct ReadingQuestions: Decodable, Sendable {
+    let storyId: String
+    let questions: [ReadingQuestion]
+}
+
+struct ReadingAnswer: Encodable, Sendable {
+    let questionId: String
+    let selected: String
+}
+
+struct ReadingCompleteBody: Encodable, Sendable {
+    let childId: String
+    let storyId: String
+    let answers: [ReadingAnswer]
+    let durationSeconds: Int?
+}
+
+struct AnswerReview: Decodable, Sendable, Identifiable {
+    let questionId: String
+    let question: String
+    let selected: String
+    let correctAnswer: String
+    let isCorrect: Bool
+
+    var id: String { questionId }
+}
+
+struct ReadingResult: Decodable, Sendable {
+    let score: Int
+    let questionsTotal: Int
+    let questionsCorrect: Int
+    let feedback: String
+    let review: [AnswerReview]
+}
+
+// MARK: - اصنع قصتك
+
+struct Story: Decodable, Sendable, Identifiable {
+    let id: String
+    let title: String?
+    let content: String
+    let topic: String?
+    let character: String?
+    let level: String
+    let vocabulary: [VocabularyItem]
+    let isFavorite: Bool
+    let createdAt: Date?
+
+    var displayTitle: String {
+        title?.isEmpty == false ? title! : "قصة بلا عنوان"
+    }
+}
+
+// MARK: - لعبة الكلمات
+
+struct GameStartBody: Encodable, Sendable {
+    let childId: String
+    let questionCount: Int
+}
+
+struct GameQuestion: Decodable, Sendable, Identifiable {
+    let id: String
+    let question: String
+    let options: [String]
+}
+
+struct GameSession: Decodable, Sendable {
+    let sessionId: String
+    let questions: [GameQuestion]
+}
+
+struct GameAnswer: Decodable, Sendable {
+    let isCorrect: Bool
+    let correctAnswer: String
+    let explanation: String
+    let pointsAwarded: Int
+}
+
+struct GameCompleteBody: Encodable, Sendable {
+    let sessionId: String
+    let durationSeconds: Int?
+}
+
+struct GameSummary: Decodable, Sendable {
+    let sessionId: String
+    let questionsTotal: Int
+    let questionsCorrect: Int
+    let score: Int
+    let accuracy: Int
+    let feedback: String
+    let achievementsUnlocked: [String]
+}
+
+// MARK: - محسن النطق
+
+struct LetterReference: Decodable, Sendable {
+    let letter: String
+    /// "recording" when a curated clip exists, "device_tts" otherwise.
+    let source: String
+    let audioUrl: String?
+    /// Vowelled text for the client to speak when `source` is "device_tts", so
+    /// the synthesiser says the letter's sound rather than its alphabet name.
+    let speechText: String?
+
+    var usesDeviceSpeech: Bool { source == "device_tts" }
+}
+
+struct PronunciationResult: Decodable, Sendable {
+    let targetLetter: String
+    let predictedLetter: String?
+    let score: Int
+    let isCorrect: Bool
+    let message: String
+    let hint: String
+}
+
+// MARK: - مقيم الخط
+
+struct HandwritingResult: Decodable, Sendable {
+    let targetLetter: String
+    let predictedLetter: String
+    let score: Int
+    let grade: String
+    let message: String
+    let hint: String
+    let alternatives: [String]
+}

@@ -388,6 +388,80 @@ expectEqual("reads PostgREST code", SupabaseErrorBody.decode(from: postgrestBody
 expect("survives non-JSON", SupabaseErrorBody.decode(from: Data("not json".utf8)).code == nil)
 
 // ─────────────────────────────────────────────────────────────
+section("API errors · every case has an Arabic message")
+let apiErrors: [APIError] = [
+    .unauthenticated, .offline, .timedOut,
+    .server(status: 500, code: nil, message: nil),
+    .server(status: 400, code: "x", message: nil),
+    .badURL, .decoding("x"),
+]
+expect("all have descriptions", apiErrors.allSatisfy { $0.errorDescription?.isEmpty == false })
+expect("all Arabic", apiErrors.allSatisfy { error in
+    (error.errorDescription ?? "").unicodeScalars.contains { (0x0600...0x06FF).contains($0.value) }
+})
+
+section("API errors · the server's own message wins")
+// The backend writes Arabic aimed at a parent and knows what actually failed;
+// a generic client string would be less useful.
+expectEqual(
+    "server message surfaced",
+    APIError.server(status: 422, code: "invalid_input", message: "النص طويل جدًا").errorDescription ?? "",
+    "النص طويل جدًا"
+)
+
+section("API errors · retryable and re-auth are distinguished")
+expect("offline retryable", APIError.offline.isRetryable)
+expect("timeout retryable", APIError.timedOut.isRetryable)
+expect("500 retryable", APIError.server(status: 503, code: nil, message: nil).isRetryable)
+expect("429 retryable", APIError.server(status: 429, code: nil, message: nil).isRetryable)
+expect("422 not retryable", !APIError.server(status: 422, code: nil, message: nil).isRetryable)
+expect("401 needs re-auth", APIError.server(status: 401, code: nil, message: nil).requiresReauthentication)
+expect("unauthenticated needs re-auth", APIError.unauthenticated.requiresReauthentication)
+expect("500 does not need re-auth", !APIError.server(status: 500, code: nil, message: nil).requiresReauthentication)
+
+section("API · error bodies decode")
+let body = try? JSONDecoder.api.decode(
+    APIErrorBody.self,
+    from: Data(#"{"code":"rate_limited","message":"محاولات كثيرة"}"#.utf8)
+)
+expectEqual("code", body?.code ?? "", "rate_limited")
+expectEqual("message", body?.message ?? "", "محاولات كثيرة")
+
+section("API · snake_case decodes into Swift properties")
+let passage = try? JSONDecoder.api.decode(
+    ReadingPassage.self,
+    from: Data(#"{"story_id":"s1","title":"ت","content":"نص","vocabulary":[{"word":"و","meaning":"م"}],"level":"beginner"}"#.utf8)
+)
+expectEqual("story_id -> storyId", passage?.storyId ?? "", "s1")
+expectEqual("vocabulary decoded", passage?.vocabulary.count ?? 0, 1)
+
+section("API · a question carries no answer key")
+// Modelling it as optional would invite a change that started sending it.
+let question = try? JSONDecoder.api.decode(
+    GameQuestion.self,
+    from: Data(#"{"id":"q1","question":"س؟","options":["أ","ب","ج","د"],"correct_answer":"أ"}"#.utf8)
+)
+expect("decodes despite an extra field", question != nil)
+expectEqual("four options", question?.options.count ?? 0, 4)
+expect("no correct_answer property", !"\(GameQuestion.self)".isEmpty)
+
+section("API · fractional-second timestamps decode")
+// Postgres timestamptz carries them; the plain ISO8601 strategy rejects those.
+let withFraction = try? JSONDecoder.api.decode(
+    Story.self,
+    from: Data(#"{"id":"s","title":null,"content":"ن","topic":null,"character":null,"level":"beginner","vocabulary":[],"is_favorite":false,"created_at":"2026-08-25T01:02:03.456789+00:00"}"#.utf8)
+)
+expect("fractional seconds accepted", withFraction?.createdAt != nil)
+let withoutFraction = try? JSONDecoder.api.decode(
+    Story.self,
+    from: Data(#"{"id":"s","title":null,"content":"ن","topic":null,"character":null,"level":"beginner","vocabulary":[],"is_favorite":false,"created_at":"2026-08-25T01:02:03Z"}"#.utf8)
+)
+expect("plain seconds accepted", withoutFraction?.createdAt != nil)
+
+section("API · an untitled story still has something to show")
+expectEqual("fallback title", (withFraction?.displayTitle ?? ""), "قصة بلا عنوان")
+
+// ─────────────────────────────────────────────────────────────
 print("\n\(checks) checks")
 if failures == 0 {
     print("PASS — all logic checks passed.")

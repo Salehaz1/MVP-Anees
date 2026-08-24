@@ -47,6 +47,29 @@ enum AppConfig {
         return key
     }()
 
+    /// Base URL of the Anees FastAPI backend.
+    ///
+    /// Stored as a host without a scheme for the same reason as
+    /// `SUPABASE_HOST`: xcconfig treats `//` as the start of a comment and
+    /// silently truncates `https://…` to `https:`.
+    ///
+    /// Defaults to the simulator's loopback so a developer running
+    /// `uvicorn app.main:app` locally needs no configuration at all. A device
+    /// build must set `API_HOST`, because `localhost` on an iPhone is the
+    /// iPhone.
+    static let apiBaseURL: URL = {
+        let host = string(for: "API_HOST") ?? ""
+        if host.isEmpty || host.hasPrefix("$(") {
+            return URL(string: "http://127.0.0.1:8000")!
+        }
+        let scheme = host.hasPrefix("127.0.0.1") || host.hasPrefix("localhost")
+            ? "http" : "https"
+        guard let url = URL(string: "\(scheme)://\(host)") else {
+            fatalError("API_HOST is malformed: \(host)")
+        }
+        return url
+    }()
+
     /// Set to true to run against `MockAuthService` instead of Supabase.
     /// DEBUG-only so a release build can never accidentally ship on mock data.
     static var usesMockBackend: Bool {
