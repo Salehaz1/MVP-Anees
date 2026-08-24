@@ -18,6 +18,7 @@ from dataclasses import dataclass
 from app.core.config import Settings
 from app.core.security import CurrentUser
 from app.core.supabase import SupabaseREST, _Scoped, assert_owns_child
+from app.services.ai_service import AIService
 
 
 @dataclass(slots=True)
@@ -27,11 +28,22 @@ class ServiceContext:
     user: CurrentUser
     settings: Settings
     supabase: SupabaseREST
+    ai: AIService
 
     @property
     def db(self) -> _Scoped:
         """Database access as the calling parent, so RLS applies."""
         return self.supabase.as_user(self.user.token)
+
+    @property
+    def actor_key(self) -> str:
+        """Rate-limit key.
+
+        Keyed on the parent account, not the child. A parent with three children
+        should not get three times the AI budget, and the account is what the
+        cost lands on.
+        """
+        return f"parent:{self.user.id}"
 
     async def owned_child(self, child_id: str) -> dict:
         """Resolves a client-supplied child id, or raises 403.

@@ -24,7 +24,9 @@ from app.core.errors import (
     unhandled_error_handler,
     validation_error_handler,
 )
+from app.ai.provider import GroqProvider, ScriptedProvider
 from app.core.supabase import SupabaseREST
+from app.services.ai_service import AIService
 
 logging.basicConfig(
     level=logging.INFO,
@@ -46,6 +48,25 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     async with httpx.AsyncClient(timeout=30.0) as client:
         app.state.http = client
         app.state.supabase = SupabaseREST(settings, client)
+
+        # Every AI call in the app goes through this one object. Which provider
+        # sits behind it is decided here and nowhere else, satisfying the spec's
+        # requirement that the provider stay configurable.
+        #
+        # Without a key the service starts with a scripted provider rather than
+        # refusing to boot: the 14 non-AI endpoints stay usable, and /ready
+        # already reports the missing configuration.
+        if settings.groq_api_key:
+            provider = GroqProvider(settings.groq_api_key, settings.ai_model, client)
+        else:
+            logger.warning(
+                "GROQ_API_KEY unset — AI endpoints will use a scripted provider"
+            )
+            provider = ScriptedProvider()
+
+        app.state.ai = AIService(
+            provider, timeout_seconds=settings.ai_timeout_seconds
+        )
 
         missing = settings.missing_secrets()
         if missing:
