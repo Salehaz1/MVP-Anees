@@ -37,7 +37,7 @@ struct HomeView: View {
     private var content: some View {
         switch tab {
         case .home:         homeTab
-        case .library:      ComingSoonTab(title: "مكتبتي", phase: "المرحلة ١٥")
+        case .library:      LibraryView(api: session.api, childId: child.id)
         case .achievements: ComingSoonTab(title: "إنجازاتي", phase: "المرحلة ١٦")
         case .parent:       ComingSoonTab(title: "لوحة الأهل", phase: "المرحلة ١٧")
         }
