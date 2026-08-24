@@ -20,6 +20,13 @@ targets:
       properties:
         UILaunchScreen: {}
         CFBundleDisplayName: "أنيس"
+        # Arabic is the app's development language, not a translation of an
+        # English original. This makes system-provided UI — alerts, share
+        # sheets, the keyboard, permission dialogs — render in Arabic and
+        # right-to-left alongside the app's own views.
+        CFBundleDevelopmentRegion: ar
+        CFBundleLocalizations:
+          - ar
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
     settings:
