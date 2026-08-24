@@ -75,9 +75,10 @@ def test_unauthenticated_errors_are_arabic_and_shaped(settings):
 # Routes whose phase has not landed yet. Each must still answer 501 rather than
 # 404 — the contract is real and published, the server has not caught up. Remove
 # an entry when its phase ships; the test fails either way if the list is wrong.
-PENDING_ROUTES = {
-    "/api/v1/progress/child/{child_id}",   # Phase 17, parent dashboard
-}
+# Empty: every contract published in Phase 6 now has an implementation. Kept
+# rather than deleted so a route added in a later phase has somewhere to declare
+# itself as deliberately pending.
+PENDING_ROUTES: set[str] = set()
 
 
 def test_all_six_learning_modules_are_implemented(settings, auth_headers, primed_jwks):
@@ -104,7 +105,12 @@ def test_all_six_learning_modules_are_implemented(settings, auth_headers, primed
 
 def test_pending_routes_answer_501_not_404(settings, auth_headers, primed_jwks):
     """A route whose phase has not landed says "not implemented", not "not
-    found". 404 would tell a client its URL is wrong."""
+    found". 404 would tell a client its URL is wrong.
+
+    Vacuous while PENDING_ROUTES is empty — every route is implemented — and
+    that is the point: it stays here so the next deliberately-pending route is
+    covered the moment it is declared.
+    """
     app = create_app(settings)
 
     with TestClient(app) as client:

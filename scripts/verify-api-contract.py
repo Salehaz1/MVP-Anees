@@ -25,13 +25,13 @@ CLIENT = REPO_ROOT / "ios" / "Anees" / "Services" / "API" / "AneesAPI.swift"
 CLIENT_EXEMPT = {
     "/api/v1/ready": "orchestrator probe, not an app call",
     "/api/v1/auth/me": "reserved for token validation; the app trusts its session",
-    "/api/v1/progress/child/{child_id}": "Phase 17, parent dashboard",
 }
 
 # Swift interpolation -> the OpenAPI parameter it stands in for.
 INTERPOLATION = {
     "stories/\\(storyId)/favorite": "stories/{story_id}/favorite",
     "pronunciation/reference/\\(encoded)": "pronunciation/reference/{letter}",
+    "progress/child/\\(childId)": "progress/child/{child_id}",
 }
 
 

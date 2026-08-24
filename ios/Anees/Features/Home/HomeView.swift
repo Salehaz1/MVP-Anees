@@ -39,7 +39,7 @@ struct HomeView: View {
         case .home:         homeTab
         case .library:      LibraryView(api: session.api, childId: child.id)
         case .achievements: AchievementsView(api: session.api, childId: child.id)
-        case .parent:       ComingSoonTab(title: "لوحة الأهل", phase: "المرحلة ١٧")
+        case .parent:       ParentDashboardView(api: session.api, childId: child.id)
         }
     }
 
@@ -178,30 +178,6 @@ private struct ModulePlaceholderView: View {
         .padding(AppSpacing.screenMargin)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(AppColors.background)
-    }
-}
-
-private struct ComingSoonTab: View {
-    let title: String
-    let phase: String
-
-    var body: some View {
-        VStack(spacing: AppSpacing.md) {
-            Spacer(minLength: AppSpacing.xxl)
-
-            Image(systemName: "hourglass")
-                .font(.system(size: 40))
-                .foregroundStyle(AppColors.inkFaint)
-
-            Text(title)
-                .font(AppTypography.title)
-                .foregroundStyle(AppColors.ink)
-
-            AppBadge(text: phase, tint: AppColors.inkSoft, fill: AppColors.lockedFill)
-
-            Spacer()
-        }
-        .frame(maxWidth: .infinity)
     }
 }
 
