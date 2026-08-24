@@ -147,6 +147,14 @@ actor AneesAPI {
         )
     }
 
+    // MARK: - إنجازاتي
+
+    func achievements(childId: String) async throws -> [Achievement] {
+        try await get("progress/achievements", query: [
+            URLQueryItem(name: "child_id", value: childId),
+        ])
+    }
+
     // MARK: - مقيم الخط
 
     func handwritingLetters() async throws -> [String] {

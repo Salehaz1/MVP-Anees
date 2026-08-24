@@ -6,14 +6,16 @@ Contract fixed in Phase 6; implemented in Phases 16 and 17 against the
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, datetime
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Request
 from pydantic import Field
 
 from app.core.errors import NotImplementedYetError
 from app.core.security import CurrentUser, current_user
 from app.models import AneesModel, LearningLevel
+from app.services.achievement_service import AchievementService
+from app.services.base import service_context
 
 router = APIRouter(prefix="/progress", tags=["progress"])
 
@@ -47,7 +49,10 @@ class Achievement(AneesModel):
     icon: str
     points: int = Field(ge=0)
     earned: bool = False
-    earned_at: date | None = None
+    earned_at: datetime | None = None
+    #: 0...1 toward the criterion, so the UI can show how close a locked badge
+    #: is rather than only that it is locked.
+    progress: float = Field(default=0, ge=0, le=1)
 
 
 class ChildProgress(AneesModel):
@@ -87,12 +92,32 @@ async def child_progress(
 
 @router.get("/achievements", response_model=list[Achievement], summary="Achievements")
 async def achievements(
+    request: Request,
     child_id: str = Query(..., min_length=1),
     user: CurrentUser = Depends(current_user),
 ) -> list[Achievement]:
-    """The full catalogue, each marked earned or not.
+    """The full catalogue, each marked earned or not, with progress.
 
-    Returning locked achievements too is deliberate: seeing what is still
-    reachable is what makes them motivating.
+    Locked achievements are returned too. Hiding them would remove the only
+    thing that makes them motivating — a child needs to see what is reachable
+    and how close they are.
+
+    Criteria are evaluated on read, so a child who opens this right after
+    finishing an activity sees the badge they just earned.
     """
-    raise NotImplementedYetError()
+    service = AchievementService(service_context(request, user))
+    items = await service.list(child_id)
+
+    return [
+        Achievement(
+            code=item.code,
+            title=item.title,
+            description=item.description,
+            icon=item.icon,
+            points=item.points,
+            earned=item.earned,
+            earned_at=item.earned_at,
+            progress=round(item.progress, 3),
+        )
+        for item in items
+    ]

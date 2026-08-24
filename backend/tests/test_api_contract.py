@@ -77,7 +77,6 @@ def test_unauthenticated_errors_are_arabic_and_shaped(settings):
 # an entry when its phase ships; the test fails either way if the list is wrong.
 PENDING_ROUTES = {
     "/api/v1/progress/child/{child_id}",   # Phase 17, parent dashboard
-    "/api/v1/progress/achievements",       # Phase 16, achievements
 }
 
 

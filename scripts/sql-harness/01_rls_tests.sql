@@ -421,5 +421,55 @@ begin
     end;
 end $$;
 
+-- ----------------------------------------------------------------------------
+--  child_progress covers every achievement criterion
+-- ----------------------------------------------------------------------------
+
+do $$
+declare
+    missing text[];
+    required text[] := array[
+        'streak_days', 'stories_created', 'reading_sessions',
+        'writing_average', 'pronunciation_average', 'handwriting_average',
+        'best_game_accuracy', 'activities_completed'
+    ];
+    -- Named `wanted` rather than `column_name`: a plpgsql variable of that name
+    -- shadows information_schema.columns.column_name and the comparison becomes
+    -- ambiguous. Same shape as the `points` collision fixed in Phase 5.
+    wanted text;
+begin
+    missing := '{}';
+    foreach wanted in array required loop
+        if not exists (
+            select 1 from information_schema.columns c
+             where c.table_name = 'child_progress' and c.column_name = wanted
+        ) then
+            missing := missing || wanted;
+        end if;
+    end loop;
+
+    assert array_length(missing, 1) is null,
+        format('child_progress is missing: %s', missing);
+
+    raise notice 'pass  child_progress exposes every achievement criterion';
+end $$;
+
+do $$
+declare
+    child uuid := 'aaaaaaaa-0000-0000-0000-000000000001';
+    best int;
+begin
+    insert into game_sessions (child_id, questions_total, questions_correct, score, completed_at)
+    values (child, 10, 9, 90, now()),
+           (child, 10, 4, 40, now());
+
+    select best_game_accuracy into best from child_progress where child_id = child;
+    -- Best, not average: an achievement for reaching 90% once must not get
+    -- harder the more a child plays.
+    assert best = 90, format('expected best accuracy 90, got %s', best);
+
+    raise notice 'pass  best_game_accuracy takes the maximum, not the mean';
+end $$;
+
 \echo ''
 \echo 'PASS — all RLS, constraint, and trigger checks passed.'
