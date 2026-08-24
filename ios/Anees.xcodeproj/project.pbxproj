@@ -13,6 +13,7 @@
 		16A69AFCE9B418F4AA825951 /* ForgotPasswordView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EA4FEABC16C0C936D9704AE /* ForgotPasswordView.swift */; };
 		24D19BCEE46EBD34AB4F971B /* SupabaseAuthService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02805CF88C75E5A84CB5CFEE /* SupabaseAuthService.swift */; };
 		2594343ED005C61BCFE4EAA8 /* LibraryViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A07E58DF34234854BFF28CF6 /* LibraryViewModel.swift */; };
+		328352144A15A7F8F511FCE4 /* AchievementsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B32A7EFB954E69C2E2C787E /* AchievementsView.swift */; };
 		3CF50EEE16377CE48068ECAA /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A7A4D938B99357412B1C768 /* RootView.swift */; };
 		41B566D9B665BBB402CC645B /* RegisterView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4DFEF7E0B186D6ADC080861E /* RegisterView.swift */; };
 		431FA23A7D98058EFC6CB124 /* Avatar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D32E2C65D9FB3EC53F610A6 /* Avatar.swift */; };
@@ -110,6 +111,7 @@
 		7EA4FEABC16C0C936D9704AE /* ForgotPasswordView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ForgotPasswordView.swift; sourceTree = "<group>"; };
 		822E55FFE55B068C4938E4ED /* AppLocale.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLocale.swift; sourceTree = "<group>"; };
 		8620CE7B14D67C50583DFD8A /* LibraryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryView.swift; sourceTree = "<group>"; };
+		8B32A7EFB954E69C2E2C787E /* AchievementsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AchievementsView.swift; sourceTree = "<group>"; };
 		8D4FB48ED61B3D30E8E202B4 /* LearningModuleTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LearningModuleTests.swift; sourceTree = "<group>"; };
 		90039555683FE6EE0AA4745B /* AneesTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = AneesTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		9DF7E7F080882356AFE2A46D /* AppConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppConfig.swift; sourceTree = "<group>"; };
@@ -135,6 +137,14 @@
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
+		03914DBD503FAC52E490693C /* Achievements */ = {
+			isa = PBXGroup;
+			children = (
+				8B32A7EFB954E69C2E2C787E /* AchievementsView.swift */,
+			);
+			path = Achievements;
+			sourceTree = "<group>";
+		};
 		0C05D4E3F2C60928730C1D7A /* ChildProfile */ = {
 			isa = PBXGroup;
 			children = (
@@ -300,6 +310,7 @@
 			isa = PBXGroup;
 			children = (
 				0A7A4D938B99357412B1C768 /* RootView.swift */,
+				03914DBD503FAC52E490693C /* Achievements */,
 				F8B9843F54B4980FAC613034 /* Auth */,
 				0C05D4E3F2C60928730C1D7A /* ChildProfile */,
 				885C87FFC67AF1376DA0BDD7 /* Home */,
@@ -455,6 +466,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				328352144A15A7F8F511FCE4 /* AchievementsView.swift in Sources */,
 				A20CD78CC6691E0AA03E079B /* AneesAPI.swift in Sources */,
 				8CEFEAC7C9BEEA3D47B9DB4E /* AneesAPIModels.swift in Sources */,
 				0CCFE7346C16D29D6FB193FB /* AneesAPITransport.swift in Sources */,

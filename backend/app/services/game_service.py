@@ -326,6 +326,12 @@ class GameService:
         )
         await self._record_activity(child_id, score)
 
+        # Evaluated here rather than only on the achievements screen, so a child
+        # who just hit 90% is told at the moment it happened.
+        from app.services.achievement_service import AchievementService
+
+        unlocked = await AchievementService(self.context).evaluate(child_id)
+
         return GameSummary(
             session_id=session_id,
             questions_total=total,
@@ -333,6 +339,7 @@ class GameService:
             score=score,
             accuracy=accuracy,
             feedback=self._feedback(accuracy),
+            achievements_unlocked=unlocked,
         )
 
     @staticmethod

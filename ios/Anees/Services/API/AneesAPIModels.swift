@@ -204,3 +204,21 @@ struct HandwritingResult: Decodable, Sendable {
     let hint: String
     let alternatives: [String]
 }
+
+
+// MARK: - إنجازاتي
+
+struct Achievement: Decodable, Sendable, Identifiable {
+    let code: String
+    let title: String
+    let description: String
+    let icon: String
+    let points: Int
+    let earned: Bool
+    let earnedAt: Date?
+    /// 0...1 toward the criterion, so a locked badge can show how close it is
+    /// rather than only that it is locked.
+    let progress: Double
+
+    var id: String { code }
+}

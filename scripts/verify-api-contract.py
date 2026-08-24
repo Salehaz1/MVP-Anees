@@ -26,7 +26,6 @@ CLIENT_EXEMPT = {
     "/api/v1/ready": "orchestrator probe, not an app call",
     "/api/v1/auth/me": "reserved for token validation; the app trusts its session",
     "/api/v1/progress/child/{child_id}": "Phase 17, parent dashboard",
-    "/api/v1/progress/achievements": "Phase 16, achievements",
 }
 
 # Swift interpolation -> the OpenAPI parameter it stands in for.
