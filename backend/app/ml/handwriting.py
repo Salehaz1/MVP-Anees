@@ -37,10 +37,14 @@ import numpy as np
 
 logger = logging.getLogger(__name__)
 
-# Repository root, four levels up from backend/app/ml/handwriting.py
-REPO_ROOT = pathlib.Path(__file__).resolve().parents[3]
-DEFAULT_EVALUATOR_PATH = REPO_ROOT / "Handwriting Enhancer" / "evaluator.py"
-DEFAULT_MODEL_PATH = REPO_ROOT / "Handwriting Enhancer" / "arabic_handwriting_model.h5"
+EVALUATOR_FILENAME = "evaluator.py"
+MODEL_FILENAME = "arabic_handwriting_model.h5"
+
+
+def _handwriting_dir() -> pathlib.Path:
+    from app.core.config import get_settings
+
+    return get_settings().resolved_handwriting_dir
 
 # 29 classes: 28 letters plus hamza. Note this differs from the pronunciation
 # model's 28 — that one has an "Unknown" class instead of hamza.
@@ -121,8 +125,9 @@ class HandwritingModel:
         evaluator_path: pathlib.Path | None = None,
         model_path: pathlib.Path | None = None,
     ) -> None:
-        self._evaluator_path = evaluator_path or DEFAULT_EVALUATOR_PATH
-        self._model_path = model_path or DEFAULT_MODEL_PATH
+        directory = _handwriting_dir()
+        self._evaluator_path = evaluator_path or directory / EVALUATOR_FILENAME
+        self._model_path = model_path or directory / MODEL_FILENAME
         self._evaluator: Any = None
         self._model: Any = None
 

@@ -46,8 +46,13 @@ from app.verification.grounding import verify_question
 
 logger = logging.getLogger(__name__)
 
-REPO_ROOT = pathlib.Path(__file__).resolve().parents[3]
-WORD_BANK_PATH = REPO_ROOT / "datasets" / "Anees_Curated_Word_Bank.csv"
+WORD_BANK_FILENAME = "Anees_Curated_Word_Bank.csv"
+
+
+def _word_bank_path() -> pathlib.Path:
+    from app.core.config import get_settings
+
+    return get_settings().resolved_datasets_dir / WORD_BANK_FILENAME
 
 DEFAULT_QUESTION_COUNT = 10
 MAX_QUESTION_COUNT = 20
@@ -74,7 +79,7 @@ class WordBank:
     """
 
     def __init__(self, path: pathlib.Path | None = None) -> None:
-        self._path = path or WORD_BANK_PATH
+        self._path = path or _word_bank_path()
         self._entries: list[WordEntry] = []
 
     @property

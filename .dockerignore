@@ -1,0 +1,31 @@
+# Build context is the repository root (see backend/Dockerfile), so this keeps
+# the ~40 MB of assets and history the API image does not need out of it.
+
+# Credentials — never, under any circumstances.
+**/.env
+**/.env.*
+!**/.env.example
+ios/Config/Secrets.xcconfig
+
+# Not needed by the API image.
+.git/
+ios/
+notebooks/
+docs/
+scripts/
+supabase/
+src/
+"Game Center"/
+"Handwriting Enhancer"/
+backend/.venv/
+backend/tests/
+backend/pytest.ini
+**/__pycache__/
+**/*.py[cod]
+**/.pytest_cache/
+
+# The 24 MB vector index. Only read when RETRIEVAL_MODE selects vector search,
+# which also needs an embedding model this image does not carry.
+datasets/chroma_db/
+
+# Everything else in datasets/ is copied explicitly by the Dockerfile.

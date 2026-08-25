@@ -182,7 +182,15 @@ enum APIError: LocalizedError, Equatable {
         case .unauthenticated:
             return "انتهت الجلسة. الرجاء تسجيل الدخول مرة أخرى"
         case .offline:
+            #if DEBUG
+            // In development the usual cause is a stopped backend rather than a
+            // missing network, and "check your internet" sends you looking in
+            // the wrong place. Release builds keep the plain message — a parent
+            // cannot start a server.
+            return "تعذّر الاتصال بالخادم. تأكد من تشغيله: ./scripts/dev.sh"
+            #else
             return "تعذّر الاتصال. تحقق من الإنترنت وحاول مرة أخرى"
+            #endif
         case .timedOut:
             return "استغرق الأمر وقتًا طويلًا. حاول مرة أخرى"
         case .server(_, _, let message?):

@@ -31,9 +31,8 @@ from app.verification.arabic import normalize
 
 logger = logging.getLogger(__name__)
 
-REPO_ROOT = pathlib.Path(__file__).resolve().parents[3]
-DEFAULT_CORPUS = REPO_ROOT / "datasets" / "Formatted-MSA-prompts-stories-for-fine-tuning.csv"
-DEFAULT_CHROMA_DIR = REPO_ROOT / "datasets" / "chroma_db"
+CORPUS_FILENAME = "Formatted-MSA-prompts-stories-for-fine-tuning.csv"
+CHROMA_DIRNAME = "chroma_db"
 
 EMBEDDING_MODEL = "Omartificial-Intelligence-Space/Arabic-Triplet-Matryoshka-V2"
 RERANKER_MODEL = "BAAI/bge-reranker-base"
@@ -116,8 +115,9 @@ class StoryRetriever:
         chroma_dir: pathlib.Path | None = None,
         mode: SearchMode = SearchMode.BM25,
     ) -> None:
-        self._corpus_path = corpus_path or DEFAULT_CORPUS
-        self._chroma_dir = chroma_dir or DEFAULT_CHROMA_DIR
+        datasets = _datasets_dir()
+        self._corpus_path = corpus_path or datasets / CORPUS_FILENAME
+        self._chroma_dir = chroma_dir or datasets / CHROMA_DIRNAME
         self.mode = mode
 
         self._stories: list[str] = []
@@ -156,13 +156,31 @@ class StoryRetriever:
         )
 
     def _load_corpus(self) -> None:
-        import pandas as pd
+        """Reads the story column out of the corpus.
+
+        Uses the standard library rather than pandas. The original notebook code
+        used `pd.read_csv`, which is natural in a notebook and a 50 MB
+        dependency here for the sake of selecting one column — and pandas sits
+        in the ML extras, so the *default* retrieval mode could not start in an
+        image built without them. `csv` handles the quoted, newline-containing
+        story fields correctly and reads the same 996 rows.
+        """
+        import csv
 
         if not self._corpus_path.exists():
             raise FileNotFoundError(f"story corpus not found: {self._corpus_path}")
 
-        frame = pd.read_csv(self._corpus_path)
-        self._stories = frame["Story"].dropna().astype(str).tolist()
+        # The field can hold a full story, which exceeds the default limit on
+        # some platforms.
+        csv.field_size_limit(10_000_000)
+
+        with open(self._corpus_path, encoding="utf-8-sig", newline="") as handle:
+            self._stories = [
+                story
+                for row in csv.DictReader(handle)
+                if (story := (row.get("Story") or "").strip())
+            ]
+
         if not self._stories:
             raise ValueError("story corpus is empty")
 
@@ -322,3 +340,14 @@ class StoryRetriever:
             parts.append(block)
             used += len(block)
         return "\n\n".join(parts)
+
+
+def _datasets_dir() -> pathlib.Path:
+    """Where the corpus lives, from settings.
+
+    Imported lazily so this module stays usable in isolation — the tests
+    construct a retriever with explicit paths and never touch configuration.
+    """
+    from app.core.config import get_settings
+
+    return get_settings().resolved_datasets_dir

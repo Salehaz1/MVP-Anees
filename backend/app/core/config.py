@@ -3,7 +3,12 @@
 from __future__ import annotations
 
 from functools import lru_cache
+from pathlib import Path
 from typing import Literal
+
+# backend/app/core/config.py -> the repository root. Used only as the default
+# when a path is not configured, which is the case in a checkout.
+_REPO_ROOT = Path(__file__).resolve().parents[3]
 
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -75,6 +80,22 @@ class Settings(BaseSettings):
     # pronunciation model: startup cost that most work does not need.
     handwriting_model_enabled: bool = False
 
+    # --- Data files ---------------------------------------------------------
+
+    # Where the curated word bank and story corpus live.
+    #
+    # Configurable because the previous approach — deriving the path from this
+    # file's location, four levels up — is correct in a checkout and wrong in a
+    # container, where the app is copied to /srv/anees and there is no
+    # repository above it. That failure is silent: the service starts, /ready
+    # reports the retriever and word bank unavailable, and لعبة الكلمات and
+    # رفيق القراءة return 503 while everything else works.
+    datasets_dir: str = ""
+
+    # The trained handwriting model and the evaluator module beside it. Only
+    # needed when HANDWRITING_MODEL_ENABLED is true.
+    handwriting_dir: str = ""
+
     # --- Story retrieval ----------------------------------------------------
 
     # Mirrors StoryGenerator's search_type: 1 vector, 2 BM25, 3 both,
@@ -100,6 +121,19 @@ class Settings(BaseSettings):
     @property
     def is_production(self) -> bool:
         return self.environment == "production"
+
+    @property
+    def resolved_datasets_dir(self) -> Path:
+        """The configured directory, or the repository's own when unset."""
+        if self.datasets_dir:
+            return Path(self.datasets_dir)
+        return _REPO_ROOT / "datasets"
+
+    @property
+    def resolved_handwriting_dir(self) -> Path:
+        if self.handwriting_dir:
+            return Path(self.handwriting_dir)
+        return _REPO_ROOT / "Handwriting Enhancer"
 
     @property
     def jwks_url(self) -> str:

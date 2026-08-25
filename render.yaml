@@ -1,0 +1,31 @@
+# Render deployment for the Anees API.
+#
+# Secrets are marked sync:false so Render prompts for them rather than reading
+# them from this committed file.
+
+services:
+  - type: web
+    name: anees-api
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: .        # repo root — the image needs backend/ and datasets/
+    region: frankfurt
+    plan: starter
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: DATASETS_DIR
+        value: /srv/anees/datasets
+      - key: PRONUNCIATION_MODEL_ENABLED
+        value: "false"
+      - key: HANDWRITING_MODEL_ENABLED
+        value: "false"
+      - key: SUPABASE_URL
+        value: https://tmgdtlxpmllszkagpgzg.supabase.co
+      - key: SUPABASE_ANON_KEY
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
