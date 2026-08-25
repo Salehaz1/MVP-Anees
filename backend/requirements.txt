@@ -1,10 +1,9 @@
 # Anees backend — runtime dependencies for the API layer.
 #
-# The ML stack (TensorFlow, torch, transformers, chromadb, …) is deliberately
-# NOT here. Those are pulled in per-module as the phases that need them land,
-# and several do not yet publish wheels for Python 3.14. Keeping them out means
-# `pip install -r requirements.txt` stays fast and cannot fail on a dependency
-# no endpoint uses yet. See requirements-ml.txt.
+# The heavy ML stack (torch, transformers, keras, opencv, librosa) is in
+# requirements-ml.txt and is imported inside functions, so it is only needed
+# when a model is actually loaded. Everything here is needed for the service to
+# start at all.
 
 fastapi
 uvicorn[standard]
@@ -22,6 +21,20 @@ httpx
 # Multipart form parsing — the pronunciation and handwriting endpoints take
 # audio and image uploads, which FastAPI cannot decode without it.
 python-multipart
+
+# Base, not an ML extra.
+#
+# app/ml/handwriting.py and app/ml/pronunciation.py import numpy at module
+# level, and the API routers import those modules at import time — so without it
+# the service cannot start at all, even with both models disabled. That is how a
+# base image built without the ML stack fails: not on first use, but on boot.
+# ~20 MB against the ML stack's ~2 GB.
+numpy
+
+# BM25 retrieval, the default mode for رفيق القراءة and اصنع قصتك. Pure Python
+# and small; the embedding model and cross-encoder the higher retrieval tiers
+# need stay in requirements-ml.txt.
+rank-bm25
 
 # Testing
 pytest

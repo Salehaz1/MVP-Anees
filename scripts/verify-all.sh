@@ -11,7 +11,8 @@
 #   pytest             the backend behaves
 #   verify-api-contract  the two agree on paths
 #   verify-sql         the database enforces ownership
-#   audit-security     no secrets, and the protections have tests
+#   audit-security     no secrets committed, protections have tests
+#   verify-container   the image builds and actually serves
 #
 # Usage: ./scripts/verify-all.sh
 set -uo pipefail
@@ -37,6 +38,8 @@ run "Swift logic"      ./scripts/verify-logic.sh
 run "Backend tests"    backend/.venv/bin/python -m pytest -q --rootdir=backend -c backend/pytest.ini backend/tests
 run "API contract"     backend/.venv/bin/python scripts/verify-api-contract.py
 run "SQL and RLS"      ./scripts/verify-sql.sh
+run "Security audit"   python3 scripts/audit-security.py --strict
+run "Container"        ./scripts/verify-container.sh
 
 printf '\n\033[1m─────────────────────────────────────\033[0m\n'
 if [ "$failures" -eq 0 ]; then

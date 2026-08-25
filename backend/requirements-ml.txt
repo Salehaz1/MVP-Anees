@@ -24,12 +24,11 @@ soundfile
 # مصحح الكتابة / اصنع قصتك / لعبة الكلمات already run through ai_service over
 # plain httpx, so no vendor SDK is required for them.
 
-# Story retrieval (Phase 12)
+# Higher retrieval tiers (RETRIEVAL_MODE 1, 3, 4, 5). BM25 — the default — needs
+# neither, and rank-bm25 and numpy are in the base requirements because the
+# service cannot start without them.
 chromadb
-rank-bm25
 sentence-transformers
-pandas
-numpy
 
 # مقيم الخط (Phase 10)
 opencv-python
