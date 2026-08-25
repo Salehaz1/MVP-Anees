@@ -143,6 +143,10 @@ extension AneesAPI {
             throw APIError.server(status: 0, code: nil, message: nil)
         }
         guard (200..<300).contains(http.statusCode) else {
+            if http.statusCode == 401 {
+                // One place, so no screen can forget it.
+                await onUnauthorized()
+            }
             // The backend returns {code, message} with an Arabic message written
             // for a parent. Surfacing that beats inventing a client-side string,
             // because the server knows what actually went wrong.

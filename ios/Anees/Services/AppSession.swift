@@ -40,8 +40,23 @@ final class AppSession: ObservableObject {
     ///
     /// Reads the token from the live session on each call rather than capturing
     /// it, so a refreshed session is picked up without rebuilding anything.
-    private(set) lazy var api: AneesAPI = AneesAPI { [weak self] in
-        await self?.accessToken
+    private(set) lazy var api: AneesAPI = AneesAPI(
+        tokenProvider: { [weak self] in await self?.accessToken },
+        onUnauthorized: { [weak self] in
+            // The backend rejected the token, so no retry can succeed. Signing
+            // out here — rather than in each screen — means a dead session can
+            // only ever produce one outcome.
+            await self?.handleUnauthorized()
+        }
+    )
+
+    /// Signs out after the backend rejects the session.
+    ///
+    /// Guarded so several in-flight requests failing at once produce one sign
+    /// out rather than a burst of them.
+    private func handleUnauthorized() async {
+        guard session != nil else { return }
+        await signOut()
     }
 
     private var accessToken: String? {
