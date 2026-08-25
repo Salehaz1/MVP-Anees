@@ -63,3 +63,25 @@ def test_prompt_still_demands_json_only():
     """`ai_service` validates the response against a schema, so a prompt that
     stops asking for JSON turns every request into three failed attempts."""
     assert "JSON" in WRITING_SYSTEM_PROMPT
+
+
+def test_prompt_protects_the_five_nouns():
+    """The rule added in Phase 19, and why it exists.
+
+    Phase 8 measured the corrector "fixing" أخيها to أخها — on the sentence the
+    prompt already used as a few-shot example of *no* errors. أخيها is correct:
+    the five nouns (أب، أخ، حم، فو، ذو) change their ending by grammatical
+    position, and after a preposition the ي is right.
+
+    A false correction is worse than a missed one here. It tells a child that
+    correct Arabic is wrong and teaches them the wrong form.
+
+    Re-measured after adding this rule: 0 errors across 3/3 passes on both
+    "لعبت هياء مع أخيها" and "ذهبت مع أخي إلى السوق", while the control
+    sentence still returned both of its real errors 3/3 — so the corrector was
+    not made timid.
+    """
+    assert "الأسماء الخمسة" in WRITING_SYSTEM_PROMPT
+    assert "أخيها" in WRITING_SYSTEM_PROMPT
+    for noun in ["أب", "أخ", "حم", "فو", "ذو"]:
+        assert noun in WRITING_SYSTEM_PROMPT, noun
