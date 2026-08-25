@@ -212,7 +212,7 @@ private struct CorrectionRow: View {
                     .foregroundStyle(AppColors.inkFaint)
 
                 Image(systemName: AppIcons.next)
-                    .font(.system(size: 12, weight: .bold))
+                    .font(AppTypography.icon(.small, weight: .bold))
                     .foregroundStyle(AppColors.inkFaint)
 
                 Text(error.correction)

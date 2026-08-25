@@ -8,6 +8,7 @@ import SwiftUI
 /// lands directly in the right place without replaying the journey.
 struct RootView: View {
     @EnvironmentObject private var session: AppSession
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Group {
@@ -31,7 +32,7 @@ struct RootView: View {
                 HomeView(child: child)
             }
         }
-        .animation(.easeInOut(duration: 0.25), value: session.phase)
+        .appAnimation(AppMotion.transition, value: session.phase, reduceMotion: reduceMotion)
         .task {
             await session.restore()
         }

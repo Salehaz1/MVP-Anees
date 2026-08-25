@@ -10,19 +10,27 @@ import SwiftUI
 struct PrimaryButtonStyle: ButtonStyle {
     var isEnabled: Bool = true
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(AppTypography.button)
             .foregroundStyle(AppColors.onBrand)
+            .multilineTextAlignment(.center)
             .frame(maxWidth: .infinity)
-            .frame(height: AppSpacing.primaryButtonHeight)
+            // minHeight, not height. Arabic labels at accessibility text sizes
+            // need more than 60 points, and a fixed height truncates the label
+            // rather than growing — which is exactly the user who cannot afford
+            // to lose it.
+            .frame(minHeight: AppSpacing.primaryButtonHeight)
+            .padding(.vertical, AppSpacing.xs)
             .background(
                 RoundedRectangle(cornerRadius: AppCornerRadius.button, style: .continuous)
                     .fill(fill(isPressed: configuration.isPressed))
             )
             .appShadow(isEnabled ? .raised : .soft)
             .scaleEffect(configuration.isPressed ? 0.97 : 1.0)
-            .animation(.spring(response: 0.3, dampingFraction: 0.6), value: configuration.isPressed)
+            .appAnimation(AppMotion.press, value: configuration.isPressed, reduceMotion: reduceMotion)
             .contentShape(Rectangle())
     }
 
@@ -39,19 +47,26 @@ struct PrimaryButtonStyle: ButtonStyle {
 struct SecondaryButtonStyle: ButtonStyle {
     var isEnabled: Bool = true
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(AppTypography.button)
             .foregroundStyle(AppColors.onBrand)
             .frame(maxWidth: .infinity)
-            .frame(height: AppSpacing.primaryButtonHeight)
+            // minHeight, not height. Arabic labels at accessibility text sizes
+            // need more than 60 points, and a fixed height truncates the label
+            // rather than growing — which is exactly the user who cannot afford
+            // to lose it.
+            .frame(minHeight: AppSpacing.primaryButtonHeight)
+            .padding(.vertical, AppSpacing.xs)
             .background(
                 RoundedRectangle(cornerRadius: AppCornerRadius.button, style: .continuous)
                     .fill(fill(isPressed: configuration.isPressed))
             )
             .appShadow(isEnabled ? .medium : .soft)
             .scaleEffect(configuration.isPressed ? 0.97 : 1.0)
-            .animation(.spring(response: 0.3, dampingFraction: 0.6), value: configuration.isPressed)
+            .appAnimation(AppMotion.press, value: configuration.isPressed, reduceMotion: reduceMotion)
             .contentShape(Rectangle())
     }
 
@@ -66,12 +81,19 @@ struct SecondaryButtonStyle: ButtonStyle {
 /// Outlined, low-emphasis button. "تخطّي", "إلغاء", and anything a child
 /// should be able to find but not be pulled toward.
 struct TertiaryButtonStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(AppTypography.button)
             .foregroundStyle(AppColors.ink)
             .frame(maxWidth: .infinity)
-            .frame(height: AppSpacing.primaryButtonHeight)
+            // minHeight, not height. Arabic labels at accessibility text sizes
+            // need more than 60 points, and a fixed height truncates the label
+            // rather than growing — which is exactly the user who cannot afford
+            // to lose it.
+            .frame(minHeight: AppSpacing.primaryButtonHeight)
+            .padding(.vertical, AppSpacing.xs)
             .background(
                 RoundedRectangle(cornerRadius: AppCornerRadius.button, style: .continuous)
                     .fill(configuration.isPressed ? AppColors.backgroundAlt : AppColors.surface)
@@ -81,7 +103,7 @@ struct TertiaryButtonStyle: ButtonStyle {
                     .strokeBorder(AppColors.border, lineWidth: 2)
             )
             .scaleEffect(configuration.isPressed ? 0.97 : 1.0)
-            .animation(.spring(response: 0.3, dampingFraction: 0.6), value: configuration.isPressed)
+            .appAnimation(AppMotion.press, value: configuration.isPressed, reduceMotion: reduceMotion)
             .contentShape(Rectangle())
     }
 }
@@ -96,6 +118,8 @@ struct IconButtonStyle: ButtonStyle {
     var tint: Color = AppColors.coral
     var background: Color = AppColors.surface
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.system(size: 22, weight: .semibold))
@@ -104,7 +128,7 @@ struct IconButtonStyle: ButtonStyle {
             .background(Circle().fill(background))
             .appShadow(.soft)
             .scaleEffect(configuration.isPressed ? 0.92 : 1.0)
-            .animation(.spring(response: 0.3, dampingFraction: 0.6), value: configuration.isPressed)
+            .appAnimation(AppMotion.press, value: configuration.isPressed, reduceMotion: reduceMotion)
             .contentShape(Circle())
     }
 }

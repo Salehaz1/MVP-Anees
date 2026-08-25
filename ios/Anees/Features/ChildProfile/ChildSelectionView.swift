@@ -94,7 +94,7 @@ private struct AddChildCard: View {
     var body: some View {
         VStack(spacing: AppSpacing.sm) {
             Image(systemName: "plus")
-                .font(.system(size: 28, weight: .semibold))
+                .font(AppTypography.icon(.feature))
                 .foregroundStyle(AppColors.coral)
                 .frame(width: 80, height: 80)
                 .background(Circle().fill(AppColors.coralSoft))

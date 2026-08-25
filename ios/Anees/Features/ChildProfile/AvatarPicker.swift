@@ -6,6 +6,7 @@ import SwiftUI
 /// child does not have to discover that scrolling reveals more, and a parent can
 /// hand the phone over without explaining the interaction.
 struct AvatarPicker: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Binding var selection: Avatar
 
     private let columns = Array(
@@ -25,7 +26,7 @@ struct AvatarPicker: View {
             LazyVGrid(columns: columns, spacing: AppSpacing.md) {
                 ForEach(Avatar.allCases) { avatar in
                     Button {
-                        withAnimation(.spring(response: 0.3, dampingFraction: 0.6)) {
+                        withAnimation(reduceMotion ? nil : AppMotion.press) {
                             selection = avatar
                         }
                     } label: {

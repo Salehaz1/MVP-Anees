@@ -65,6 +65,8 @@ struct SubmitLabel: View {
     let title: String
     let isLoading: Bool
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     var body: some View {
         ZStack {
             Text(title).opacity(isLoading ? 0 : 1)
@@ -72,7 +74,7 @@ struct SubmitLabel: View {
                 ProgressView().tint(AppColors.onBrand)
             }
         }
-        .animation(.easeInOut(duration: 0.15), value: isLoading)
+        .appAnimation(.easeInOut(duration: 0.15), value: isLoading, reduceMotion: reduceMotion)
         .accessibilityLabel(Text(isLoading ? "جارٍ المعالجة" : title))
     }
 }

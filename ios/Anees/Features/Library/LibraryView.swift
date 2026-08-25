@@ -91,7 +91,7 @@ private struct StoryRow: View {
                     .fill(AppColors.storyFill)
                     .frame(width: 56, height: 56)
                 Image(systemName: AppIcons.story)
-                    .font(.system(size: 22, weight: .semibold))
+                    .font(AppTypography.icon(.control))
                     .foregroundStyle(AppColors.storyAccent)
             }
 
@@ -99,7 +99,7 @@ private struct StoryRow: View {
                 Text(story.displayTitle)
                     .font(AppTypography.bodyEmphasis)
                     .foregroundStyle(AppColors.ink)
-                    .lineLimit(1)
+                    .lineLimit(2)
 
                 HStack(spacing: AppSpacing.sm) {
                     if let topic = story.topic {
@@ -117,7 +117,7 @@ private struct StoryRow: View {
 
             Button(action: onToggleFavorite) {
                 Image(systemName: story.isFavorite ? "heart.fill" : "heart")
-                    .font(.system(size: 20))
+                    .font(AppTypography.icon(.large, weight: .regular))
                     .foregroundStyle(story.isFavorite ? AppColors.coral : AppColors.inkFaint)
                     .frame(width: 44, height: 44)
             }
@@ -261,7 +261,7 @@ private struct EmptyLibraryState: View {
             Spacer(minLength: AppSpacing.xxl)
 
             Text("📚")
-                .font(.system(size: 56))
+                .font(AppTypography.emoji(.illustration))
 
             Text("مكتبتك فارغة")
                 .font(AppTypography.headline)

@@ -6,6 +6,7 @@ import SwiftUI
 /// its task teaches users the app is slow, and session restore is usually a single
 /// frame.
 struct SplashView: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var hasAppeared = false
 
     var body: some View {
@@ -13,7 +14,7 @@ struct SplashView: View {
             Spacer()
 
             Text("🦉")
-                .font(.system(size: 96))
+                .font(AppTypography.emoji(.splash))
                 .scaleEffect(hasAppeared ? 1 : 0.7)
                 .opacity(hasAppeared ? 1 : 0)
 
@@ -31,7 +32,7 @@ struct SplashView: View {
         .background(AppColors.background)
         .opacity(hasAppeared ? 1 : 0)
         .onAppear {
-            withAnimation(.spring(response: 0.6, dampingFraction: 0.7)) {
+            withAnimation(reduceMotion ? nil : .spring(response: 0.6, dampingFraction: 0.7)) {
                 hasAppeared = true
             }
         }

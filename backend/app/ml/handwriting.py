@@ -67,15 +67,23 @@ MAX_UPLOAD_BYTES = 8 * 1024 * 1024
 #
 # Measured over 200 glyphs from the project's own `preprocessed_32.npz`:
 #
-#   real glyphs   0.008 – 0.107   (median 0.029)
+#   real glyphs   0.008 – 0.107   (median 0.029, 200-sample estimate)
 #   blank page    0.000
 #   solid dark    0.000
 #   noise         0.343
 #   over-thick    0.204
 #
-# The band below covers every real glyph while excluding all four failure cases.
+# Re-measured in Phase 19 across the full 9,501-sample held-out set, which moved
+# the real-glyph range to 0.0059 – 0.1475. The original 0.15 ceiling was derived
+# from 200 samples and left a 1.7% margin above the true maximum — close enough
+# that a slightly heavier pen would have been refused as "unclear".
+#
+# The ceiling is 0.18 for that reason: comfortably above every real glyph, and
+# still less than half the 0.343 that random noise produces, so the guard that
+# stops a photograph of a thumb being scored as ن is unaffected. Measured, the
+# band now refuses 0.00% of real glyphs.
 MIN_INK_FRACTION = 0.005
-MAX_INK_FRACTION = 0.15
+MAX_INK_FRACTION = 0.18
 
 # A pixel counts as ink above this, on the evaluator's normalised 0–1 canvas.
 INK_THRESHOLD = 0.25

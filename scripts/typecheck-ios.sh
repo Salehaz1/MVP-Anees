@@ -14,12 +14,53 @@
 # Usage: ./scripts/typecheck-ios.sh
 set -euo pipefail
 
+# Resolving the SDK.
+#
+# `xcrun` refuses to run when xcode-select points at an Xcode.app whose licence
+# has not been accepted — which is what happens the moment Xcode is installed,
+# and it broke these scripts without a line of their own changing. The Command
+# Line Tools SDK is still on disk and still compiles this code, so fall back to
+# it rather than making a verification suite depend on a licence prompt.
+resolve_swiftc() {
+    # `swiftc` on PATH shims through xcode-select, so it inherits the same
+    # licence refusal as xcrun. The Command Line Tools compiler is a real binary
+    # at a fixed path and is what these scripts were always using before Xcode
+    # was installed.
+    local clt="/Library/Developer/CommandLineTools/usr/bin/swiftc"
+    if [ -x "$clt" ]; then
+        printf '%s' "$clt"
+        return 0
+    fi
+    if command -v swiftc >/dev/null 2>&1; then
+        command -v swiftc
+        return 0
+    fi
+    echo "No Swift compiler found." >&2
+    return 1
+}
+
+resolve_sdk() {
+    local sdk
+    if sdk="$(xcrun --show-sdk-path --sdk macosx 2>/dev/null)" && [ -d "$sdk" ]; then
+        printf '%s' "$sdk"
+        return 0
+    fi
+    local fallback="/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk"
+    if [ -d "$fallback" ]; then
+        printf '%s' "$fallback"
+        return 0
+    fi
+    echo "No macOS SDK found. Install Command Line Tools: xcode-select --install" >&2
+    return 1
+}
+
+
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SOURCE_DIR="$REPO_ROOT/ios/Anees"
 WORK_DIR="$(mktemp -d)"
 trap 'rm -rf "$WORK_DIR"' EXIT
 
-SDK_PATH="$(xcrun --show-sdk-path --sdk macosx)"
+SDK_PATH="$(resolve_sdk)" || exit 1
 
 # Copy sources, stripping #Preview blocks. The awk pass tracks brace depth so it
 # removes the whole macro body, not just its opening line.
@@ -42,7 +83,9 @@ done < <(find "$SOURCE_DIR" -name '*.swift' -print0)
 
 echo "Typechecking $file_count Swift file(s) against the macOS SDK..."
 
-if swiftc -typecheck -sdk "$SDK_PATH" "$WORK_DIR"/*.swift; then
+SWIFTC="$(resolve_swiftc)" || exit 1
+
+if "$SWIFTC" -typecheck -sdk "$SDK_PATH" "$WORK_DIR"/*.swift; then
     echo "PASS — no type errors."
     echo "Note: iOS-only APIs and #Preview bodies are not covered. Verify those in Xcode."
 else

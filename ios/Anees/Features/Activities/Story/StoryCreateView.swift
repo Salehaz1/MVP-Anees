@@ -75,9 +75,9 @@ struct StoryCreateView: View {
         _model = StateObject(wrappedValue: StoryCreateViewModel(api: api, childId: childId))
     }
 
-    private let characterColumns = Array(
-        repeating: GridItem(.flexible(), spacing: AppSpacing.sm), count: 3
-    )
+    // Adaptive so "سلحفاة" and "دب" both fit without the row collapsing on a
+    // narrow screen.
+    private let characterColumns = [GridItem(.adaptive(minimum: 96), spacing: AppSpacing.sm)]
 
     var body: some View {
         ActivityScaffold(module: .story, subtitle: "اختر البطل والقيمة، ونكتبها معًا") {

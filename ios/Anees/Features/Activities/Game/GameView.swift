@@ -307,7 +307,7 @@ private struct UnlockedBanner: View {
 
     var body: some View {
         HStack(spacing: AppSpacing.sm) {
-            Text("🏆").font(.system(size: 28))
+            Text("🏆").font(AppTypography.emoji(.inline))
             VStack(alignment: .leading, spacing: AppSpacing.xs) {
                 Text(count == 1 ? "إنجاز جديد!" : "\(count.arabicCount) إنجازات جديدة!")
                     .font(AppTypography.bodyEmphasis)

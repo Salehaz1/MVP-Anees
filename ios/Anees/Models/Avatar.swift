@@ -68,6 +68,10 @@ struct AvatarView: View {
 
     var body: some View {
         Text(avatar.symbol)
+            // Scales with the requested diameter rather than picking from the
+            // emoji scale: this view is used at 48, 64, 80, and 120 points, and
+            // a fixed size would either overflow the small circle or float in
+            // the large one.
             .font(.system(size: size * 0.52))
             .frame(width: size, height: size)
             .background(Circle().fill(avatar.tint))

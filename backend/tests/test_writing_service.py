@@ -371,3 +371,40 @@ async def test_a_storage_failure_does_not_lose_the_correction():
 
     assert len(result.errors) == 1
     assert result.attempt_id is None
+
+
+async def test_the_verification_layer_cannot_catch_a_grammatical_false_positive():
+    """Documents a real limit, rather than claiming a defence that does not exist.
+
+    أخيها → أخها passes every filter the service has, and it should not be
+    surprising that it does:
+
+      grounding  — أخيها *is* in the child's text
+      similarity — it is a one-character deletion, structurally identical to a
+                   legitimate fix like قرا → قرأ
+      script     — it is Arabic
+
+    Nothing here distinguishes "deleted a letter that was wrong" from "deleted a
+    letter that was right". Only knowing that the five nouns inflect by position
+    does, and that is grammatical knowledge the verification layer has no access
+    to.
+
+    Which is why the fix for this went into the *prompt* in Phase 19 rather than
+    into another filter. Measured after that change: 0 errors across 3/3 passes,
+    with the control sentence still returning both real errors.
+
+    If this test ever starts failing because the correction is filtered, a new
+    check was added — read it carefully, because a rule strict enough to catch
+    this would also catch قرا → قرأ.
+    """
+    reply = model_reply([
+        {"wrong": "أخيها", "correct": "أخها", "explanation": "خاطئ"},
+    ])
+    service, _, _, _ = build([reply, reply])
+
+    result = await service.check("child-1", "لعبت هياء مع أخيها")
+
+    assert len(result.errors) == 1, (
+        "the verification layer is not expected to catch this — "
+        "the prompt rule is what prevents it"
+    )

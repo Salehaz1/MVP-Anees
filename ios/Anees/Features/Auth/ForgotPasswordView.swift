@@ -48,5 +48,6 @@ struct ForgotPasswordView: View {
             .padding(AppSpacing.screenMargin)
         }
         .background(AppColors.background)
+        .scrollDismissesKeyboard(.interactively)
     }
 }

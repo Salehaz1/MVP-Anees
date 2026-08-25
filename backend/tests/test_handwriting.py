@@ -49,12 +49,16 @@ def test_faint_marks_below_the_threshold_do_not_count():
 
 
 def test_the_rejection_band_covers_the_real_glyph_range():
-    """Measured over 200 glyphs from the project's own preprocessed_32.npz:
-    0.008 to 0.107. The band must contain all of that and nothing near noise
-    (0.343) or a blank page (0.000)."""
-    assert MIN_INK_FRACTION < 0.008, "would reject the sparsest real glyph"
-    assert MAX_INK_FRACTION > 0.107, "would reject the densest real glyph"
-    assert MAX_INK_FRACTION < 0.343, "would accept random noise"
+    """Measured across the full 9,501-sample held-out set in Phase 19:
+    0.0059 to 0.1475.
+
+    The band must contain all of that with margin, and stay well clear of the
+    0.343 that random noise produces — that gap is what stops a photograph of a
+    thumb being scored as a letter.
+    """
+    assert MIN_INK_FRACTION < 0.0059, "would reject the sparsest real glyph"
+    assert MAX_INK_FRACTION > 0.1475, "would reject the densest real glyph"
+    assert MAX_INK_FRACTION < 0.343 / 1.5, "too close to noise to be a guard"
 
 
 # ---------------------------------------------------------------------------
