@@ -41,6 +41,12 @@ targets:
         SUPABASE_HOST: $(SUPABASE_HOST)
         SUPABASE_ANON_KEY: $(SUPABASE_ANON_KEY)
         API_HOST: $(API_HOST)
+        # Marketing version and build number. CURRENT_PROJECT_VERSION must
+        # increase for every TestFlight upload — App Store Connect rejects a
+        # build number it has already seen, and the rejection arrives after the
+        # upload finishes.
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         # Both are requested only when the child opens the activity that needs
         # them, and the captured media is uploaded then discarded — nothing is
         # stored on the device or the server.
@@ -60,6 +66,16 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.anees.app
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         GENERATE_INFOPLIST_FILE: NO
+        MARKETING_VERSION: "1.0.0"
+        CURRENT_PROJECT_VERSION: "1"
+        # Signing is left automatic and the team empty. Filling in a team id
+        # here would commit one developer's account into the repository; Xcode
+        # picks it up from the signed-in Apple ID instead.
+        CODE_SIGN_STYLE: Automatic
+        # Bitcode is long gone, and dSYMs are what make a TestFlight crash
+        # report readable rather than a list of addresses.
+        DEBUG_INFORMATION_FORMAT: dwarf-with-dsym
+        ENABLE_USER_SCRIPT_SANDBOXING: YES
 
   AneesTests:
     type: bundle.unit-test

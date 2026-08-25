@@ -15,6 +15,7 @@
 		2594343ED005C61BCFE4EAA8 /* LibraryViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A07E58DF34234854BFF28CF6 /* LibraryViewModel.swift */; };
 		2AB2B13332D565B48BC72544 /* HandwritingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 35A5C3C68CC234A1695F7997 /* HandwritingView.swift */; };
 		328352144A15A7F8F511FCE4 /* AchievementsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B32A7EFB954E69C2E2C787E /* AchievementsView.swift */; };
+		397652A253CDC5B98DDE7762 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 5974559C808AA4756E4867C9 /* Assets.xcassets */; };
 		3CF50EEE16377CE48068ECAA /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A7A4D938B99357412B1C768 /* RootView.swift */; };
 		41B566D9B665BBB402CC645B /* RegisterView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4DFEF7E0B186D6ADC080861E /* RegisterView.swift */; };
 		431FA23A7D98058EFC6CB124 /* Avatar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D32E2C65D9FB3EC53F610A6 /* Avatar.swift */; };
@@ -31,6 +32,7 @@
 		58405CEC0036E2A18A601568 /* AppButtons.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F18DC8834A341190B620F76 /* AppButtons.swift */; };
 		5BA13EE9C7FE32AE6C171F44 /* LevelPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1144AD8728FE8F9AECEF803 /* LevelPicker.swift */; };
 		60833F414CAF8A346A8F5093 /* LearningLevel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22A870607D58105395001D67 /* LearningLevel.swift */; };
+		71DC5F4692875AAEAED48EAF /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 2B4AA6F173589939638FAA6C /* PrivacyInfo.xcprivacy */; };
 		71E15FC260FF258D5B4093FE /* AppSpacing.swift in Sources */ = {isa = PBXBuildFile; fileRef = 39023E5D4E733E0AC6962ADD /* AppSpacing.swift */; };
 		7AC34E7866DC067481ECF9E0 /* RightToLeftTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5ACE2302838EE5B3D97F120E /* RightToLeftTests.swift */; };
 		80F6B4590DC4F6D6C1F454F1 /* AppSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC4622B2C0324E661E2E41E5 /* AppSession.swift */; };
@@ -105,6 +107,7 @@
 		25084DDCD83F6823071FA4BE /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
 		29C5E5CCE7CCEE013F83FE29 /* ReadingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReadingView.swift; sourceTree = "<group>"; };
 		2A74D457F298F6B127EC1875 /* AudioRecorder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioRecorder.swift; sourceTree = "<group>"; };
+		2B4AA6F173589939638FAA6C /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		2EF64FDED66DC0AD6AAEEA3D /* OnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingView.swift; sourceTree = "<group>"; };
 		308835D460050215C2263837 /* Child.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Child.swift; sourceTree = "<group>"; };
 		316E837B620C61B4591B8140 /* AppCards.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppCards.swift; sourceTree = "<group>"; };
@@ -121,6 +124,7 @@
 		4CF60704EAEA7DA7FA5E1EF3 /* AneesAPIModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AneesAPIModels.swift; sourceTree = "<group>"; };
 		4DFEF7E0B186D6ADC080861E /* RegisterView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RegisterView.swift; sourceTree = "<group>"; };
 		563FE7450D07446BA58492AE /* ActivityState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActivityState.swift; sourceTree = "<group>"; };
+		5974559C808AA4756E4867C9 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		5ACE2302838EE5B3D97F120E /* RightToLeftTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RightToLeftTests.swift; sourceTree = "<group>"; };
 		5BC4A1E8C4DCB50E407E30D4 /* AppIcons.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppIcons.swift; sourceTree = "<group>"; };
 		61FB7EED875F64EA1903EC7A /* ValidationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ValidationTests.swift; sourceTree = "<group>"; };
@@ -372,7 +376,9 @@
 			isa = PBXGroup;
 			children = (
 				7AFE278564CB8826A1823DF2 /* AneesApp.swift */,
+				5974559C808AA4756E4867C9 /* Assets.xcassets */,
 				BDE14188655EB24CF035EB84 /* Info.plist */,
+				2B4AA6F173589939638FAA6C /* PrivacyInfo.xcprivacy */,
 				66F3CEB25EB36EAD23584741 /* Core */,
 				C2F396123DBDAFA659FC74F2 /* DesignSystem */,
 				C410B71855C86F71D056B13E /* Features */,
@@ -501,6 +507,7 @@
 			buildConfigurationList = 18CD284031C0DFE53434FA2B /* Build configuration list for PBXNativeTarget "Anees" */;
 			buildPhases = (
 				B4BE82A50B3915A12E225B3A /* Sources */,
+				2AA17F1667A7913F3D8CF97F /* Resources */,
 			);
 			buildRules = (
 			);
@@ -531,6 +538,7 @@
 					};
 					9130C73E0C8CF1CB49CC5FCD = {
 						DevelopmentTeam = "";
+						ProvisioningStyle = Automatic;
 					};
 				};
 			};
@@ -554,6 +562,18 @@
 			);
 		};
 /* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		2AA17F1667A7913F3D8CF97F /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				397652A253CDC5B98DDE7762 /* Assets.xcassets in Resources */,
+				71DC5F4692875AAEAED48EAF /* PrivacyInfo.xcprivacy in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		09761A1FF4950573338BFD99 /* Sources */ = {
@@ -762,12 +782,17 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Anees/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
+				MARKETING_VERSION = 1.0.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.anees.app;
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
@@ -779,12 +804,17 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Anees/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
+				MARKETING_VERSION = 1.0.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.anees.app;
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";

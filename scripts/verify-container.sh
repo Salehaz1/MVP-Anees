@@ -74,16 +74,25 @@ check() {
 # deadline and the word-bank check failed, because that line is written last.
 # The result was a failure that did not reproduce in isolation, which is worse
 # than a slow check.
+# Logs are captured to a variable and matched there, never piped into `grep -q`.
+#
+# Under `set -o pipefail`, `docker logs | grep -q PATTERN` is a race: grep exits
+# as soon as it matches, SIGPIPEs docker, and pipefail then reports the whole
+# pipeline as failed — but only when docker had not already finished writing.
+# That produced a check which passed standalone and failed under load, blaming
+# whichever line happened to be last.
+logs() { docker logs "$NAME" 2>&1; }
+
 echo "Waiting for startup..."
 started=false
 for _ in $(seq 1 120); do
-    if docker logs "$NAME" 2>&1 | grep -q "anees-api ready"; then
+    if [[ "$(logs)" == *"anees-api ready"* ]]; then
         started=true
         break
     fi
-    if ! docker ps --filter "name=$NAME" --filter "status=running" -q | grep -q .; then
+    if [ -z "$(docker ps --filter "name=$NAME" --filter "status=running" -q)" ]; then
         echo "FAIL — the container exited during startup:"
-        docker logs "$NAME" 2>&1 | tail -15
+        logs | tail -15
         exit 1
     fi
     sleep 1
@@ -91,30 +100,32 @@ done
 
 if [ "$started" != true ]; then
     echo "FAIL — the container did not finish starting within 120s:"
-    docker logs "$NAME" 2>&1 | tail -15
+    logs | tail -15
     exit 1
 fi
+
+STARTUP_LOG="$(logs)"
 
 echo "Checking..."
 check "liveness"                    200 "http://127.0.0.1:$PORT/api/v1/health"
 check "unauthenticated call refused" 401 "http://127.0.0.1:$PORT/api/v1/stories/topics"
 
 # The three findings above, as regressions.
-if docker logs "$NAME" 2>&1 | grep -q "story retriever ready"; then
+if [[ "$STARTUP_LOG" == *"story retriever ready"* ]]; then
     echo "  ok   story corpus loaded in the image"
 else
     echo "  FAIL story corpus did not load — is datasets/ in the image?"
     failures=$((failures + 1))
 fi
 
-if docker logs "$NAME" 2>&1 | grep -q "word bank loaded"; then
+if [[ "$STARTUP_LOG" == *"word bank loaded"* ]]; then
     echo "  ok   word bank loaded in the image"
 else
     echo "  FAIL word bank did not load"
     failures=$((failures + 1))
 fi
 
-if docker exec "$NAME" id 2>/dev/null | grep -q "uid=1000(anees)"; then
+if [[ "$(docker exec "$NAME" id 2>/dev/null)" == *"uid=1000(anees)"* ]]; then
     echo "  ok   runs as a non-root user"
 else
     echo "  FAIL container runs as root"

@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Export options for a TestFlight upload.
+
+  `app-store-connect` produces a build for TestFlight and the App Store; the
+  same archive serves both, since TestFlight is where an App Store build is
+  tested rather than a separate kind of build.
+
+  teamID is deliberately absent. Adding one would commit a specific developer's
+  account into the repository, and xcodebuild reads it from the signed-in Apple
+  ID. Pass it explicitly in CI:
+
+      xcodebuild -exportArchive ... -exportOptionsPlist ios/ExportOptions.plist \
+                 DEVELOPMENT_TEAM=XXXXXXXXXX
+-->
+<plist version="1.0">
+<dict>
+    <key>method</key>
+    <string>app-store-connect</string>
+
+    <key>destination</key>
+    <string>export</string>
+
+    <!-- Automatic signing, matching CODE_SIGN_STYLE in project.yml. -->
+    <key>signingStyle</key>
+    <string>automatic</string>
+
+    <!--
+      Upload the symbol files. Without them a TestFlight crash report is a list
+      of memory addresses, which is exactly as useful as no crash report at the
+      moment someone needs one.
+    -->
+    <key>uploadSymbols</key>
+    <true/>
+
+    <!--
+      No bitcode. Apple stopped accepting it in 2022, and leaving it enabled is
+      a rejection.
+    -->
+    <key>compileBitcode</key>
+    <false/>
+
+    <!--
+      Do not let Xcode rewrite the app's own build settings during export. The
+      version and build number are set in project.yml and generated from it;
+      silent adjustment here would make the committed source disagree with what
+      was uploaded.
+    -->
+    <key>manageAppVersionAndBuildNumber</key>
+    <false/>
+
+    <key>stripSwiftSymbols</key>
+    <true/>
+</dict>
+</plist>
