@@ -32,9 +32,12 @@ enum LearningLevel: String, CaseIterable, Codable, Identifiable, Sendable {
     /// pick any level for any child.
     var ageHint: String {
         switch self {
-        case .beginner: return "٦ - ٧ سنوات"
-        case .intermediate: return "٨ - ٩ سنوات"
-        case .advanced: return "١٠ - ١١ سنة"
+        // Latin digits, like every other number in the app. These were the one
+        // place still writing Eastern Arabic-Indic ones, which `AppLocale`
+        // deliberately pins away from and the logic probe asserts against.
+        case .beginner: return "6 - 7 سنوات"
+        case .intermediate: return "8 - 9 سنوات"
+        case .advanced: return "10 - 11 سنة"
         }
     }
 

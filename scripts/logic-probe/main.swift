@@ -88,6 +88,15 @@ expectEqual("streak 2", 2.arabicConsecutiveDays, "يومان متتاليان")
 expectEqual("streak 7", 7.arabicConsecutiveDays, "7 أيام متتالية")
 expectEqual("streak 11", 11.arabicConsecutiveDays, "11 يومًا متتاليًا")
 
+// Every user-facing number is Latin, including the level age hints, which were
+// the one place still written in Eastern Arabic-Indic digits.
+expect("level hints use Latin digits", LearningLevel.allCases.allSatisfy { level in
+    level.ageHint.rangeOfCharacter(from: eastern) == nil
+})
+expectEqual("child summary pluralises", Child(id: "c", parentId: "p", name: "س", age: 11,
+    avatar: .cat, level: .advanced, levelProgress: 0).summary,
+    "11 سنة · \(LearningLevel.advanced.title)")
+
 section("Locale · week starts Saturday")
 expectEqual("firstWeekday", AppLocale.calendar.firstWeekday, 7)
 expectEqual("first symbol", AppLocale.weekdaySymbols.first ?? "", "سبت")
@@ -800,6 +809,44 @@ await game.advance()
 // trivially editable.
 expectEqual("server total wins", await game.summary?.questionsCorrect ?? 0, 2)
 expectEqual("unlocked surfaced", await game.summary?.achievementsUnlocked.count ?? 0, 1)
+
+section("لعبة الكلمات · a failed answer costs the question, not the round")
+// One dropped request used to overwrite `session`, which holds the session id
+// and every question — so the child lost ten answers and the retry started a
+// brand-new game.
+let midRound = await GameViewModel(api: stubbedAPI(), childId: "c1")
+StubProtocol.handler = { _ in
+    (200, Data(#"{"session_id":"g9","questions":[{"id":"q1","question":"س١؟","options":["أ","ب","ج","د"]},{"id":"q2","question":"س٢؟","options":["أ","ب","ج","د"]}]}"#.utf8))
+}
+await midRound.start()
+expectEqual("round loaded", await midRound.questions.count, 2)
+
+StubProtocol.handler = { _ in (503, Data(#"{"message":"مؤقت"}"#.utf8)) }
+await midRound.answer("أ")
+expect("failure surfaced", await midRound.actionFailure != nil)
+expectEqual("round survives", await midRound.questions.count, 2)
+expectEqual("session kept", await midRound.session.value?.sessionId ?? "", "g9")
+expectEqual("still on the same question", await midRound.index, 0)
+
+section("لعبة الكلمات · a failed completion does not discard a finished round")
+StubProtocol.handler = { _ in
+    (200, Data(#"{"is_correct":true,"correct_answer":"أ","explanation":""}"#.utf8))
+}
+await midRound.answer("أ")
+await midRound.advance()
+await midRound.answer("أ")
+StubProtocol.handler = { _ in (503, Data(#"{"message":"مؤقت"}"#.utf8)) }
+await midRound.advance()
+expect("completion failure surfaced", await midRound.actionFailure != nil)
+expectEqual("answers not thrown away", await midRound.session.value?.sessionId ?? "", "g9")
+
+// Retrying repeats the completion rather than restarting the game.
+StubProtocol.handler = { _ in
+    (200, Data(#"{"session_id":"g9","questions_total":2,"questions_correct":2,"accuracy":100,"feedback":"رائع","achievements_unlocked":[]}"#.utf8))
+}
+await midRound.retryAction()
+expectEqual("completed on retry", await midRound.summary?.questionsCorrect ?? 0, 2)
+expect("failure cleared", await midRound.actionFailure == nil)
 
 // ─────────────────────────────────────────────────────────────
 section("رفيق القراءة · passage then questions then grading")

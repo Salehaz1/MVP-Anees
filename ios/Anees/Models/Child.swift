@@ -41,9 +41,12 @@ struct Child: Codable, Identifiable, Equatable, Sendable {
         self.createdAt = createdAt
     }
 
-    /// "٨ سنوات · المستوى الأول" — the subtitle used in profile headers.
+    /// "8 سنوات · المستوى الأول" — the subtitle used in profile headers.
+    ///
+    /// `arabicYears` rather than a fixed "سنوات": an eleven-year-old, inside
+    /// this app's own 6–11 audience, was shown "11 سنوات" instead of "11 سنة".
     var summary: String {
-        "\(age.arabicCount) سنوات · \(level.title)"
+        "\(age.arabicYears) · \(level.title)"
     }
 }
 

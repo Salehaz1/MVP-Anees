@@ -24,6 +24,18 @@ final class GameViewModel: ActivityViewModel {
     @Published private(set) var lastAnswer: GameAnswer?
     @Published private(set) var isAnswering = false
 
+    /// A failure *inside* a round — grading one answer, or finishing.
+    ///
+    /// Kept apart from `session`, which holds the session id and every
+    /// question. Putting these in `session` destroyed the round: one dropped
+    /// request and the child lost all ten answers, and the error's retry
+    /// started a brand-new game rather than repeating what failed.
+    @Published private(set) var actionFailure: ActivityFailure?
+
+    /// True when the round is answered and only the completion call failed, so
+    /// a retry finishes rather than re-asking the last question.
+    private var awaitingCompletion = false
+
     private let api: AneesAPI
     private let childId: String
     private var startedAt: Date?
@@ -50,6 +62,8 @@ final class GameViewModel: ActivityViewModel {
         index = 0
         selected = nil
         lastAnswer = nil
+        actionFailure = nil
+        awaitingCompletion = false
 
         let result = await attempt {
             try await api.startGame(childId: childId, questionCount: 10)
@@ -78,6 +92,7 @@ final class GameViewModel: ActivityViewModel {
 
         selected = option
         isAnswering = true
+        actionFailure = nil
         defer { isAnswering = false }
 
         let result = await attempt {
@@ -89,9 +104,10 @@ final class GameViewModel: ActivityViewModel {
         case .success(let outcome):
             lastAnswer = outcome
         case .failure(let failure):
-            // Let the child retry the same question rather than losing it.
+            // The question stays on screen and the round stays loaded, so the
+            // child answers it again rather than starting over.
             selected = nil
-            session = .failed(failure)
+            actionFailure = failure
         }
     }
 
@@ -109,6 +125,7 @@ final class GameViewModel: ActivityViewModel {
     private func finish() async {
         guard let sessionId = session.value?.sessionId else { return }
         let seconds = startedAt.map { Int(Date.now.timeIntervalSince($0)) }
+        actionFailure = nil
 
         let result = await attempt {
             try await api.completeGame(sessionId: sessionId, durationSeconds: seconds)
@@ -116,14 +133,28 @@ final class GameViewModel: ActivityViewModel {
         switch result {
         case .success(let finished):
             summary = finished
+            awaitingCompletion = false
             stage = .finished
         case .failure(let failure):
-            session = .failed(failure)
+            // Every answer is already recorded server-side. Losing the round
+            // here would throw away a completed game over one failed call.
+            awaitingCompletion = true
+            actionFailure = failure
+        }
+    }
+
+    /// Repeats whatever failed, rather than restarting the round.
+    func retryAction() async {
+        actionFailure = nil
+        if awaitingCompletion {
+            await finish()
         }
     }
 
     func playAgain() async {
         stage = .ready
+        actionFailure = nil
+        awaitingCompletion = false
         await start()
     }
 }
@@ -196,6 +227,15 @@ struct GameView: View {
 
                 if let answer = model.lastAnswer {
                     feedback(answer)
+                }
+
+                // Shown inside the round, not instead of it. Retrying repeats
+                // the call that failed; the questions and the answers already
+                // given stay exactly where they were.
+                if let failure = model.actionFailure {
+                    ActivityError(failure: failure) {
+                        Task { await model.retryAction() }
+                    }
                 }
             }
         }
