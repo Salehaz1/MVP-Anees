@@ -151,6 +151,7 @@ struct GameAnswer: Decodable, Sendable {
     let isCorrect: Bool
     let correctAnswer: String
     let explanation: String
+    let pointsAwarded: Int
 }
 
 struct GameCompleteBody: Encodable, Sendable {
@@ -158,11 +159,12 @@ struct GameCompleteBody: Encodable, Sendable {
     let durationSeconds: Int?
 }
 
-/// No points: the word game's sources score nothing.
+/// `score` is points (ten per correct answer); `accuracy` is a percentage.
 struct GameSummary: Decodable, Sendable {
     let sessionId: String
     let questionsTotal: Int
     let questionsCorrect: Int
+    let score: Int
     let accuracy: Int
     let feedback: String
     let achievementsUnlocked: [String]

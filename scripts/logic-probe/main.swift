@@ -830,7 +830,7 @@ expectEqual("still on the same question", await midRound.index, 0)
 
 section("لعبة الكلمات · a failed completion does not discard a finished round")
 StubProtocol.handler = { _ in
-    (200, Data(#"{"is_correct":true,"correct_answer":"أ","explanation":""}"#.utf8))
+    (200, Data(#"{"is_correct":true,"correct_answer":"أ","explanation":"","points_awarded":10}"#.utf8))
 }
 await midRound.answer("أ")
 await midRound.advance()
@@ -842,7 +842,7 @@ expectEqual("answers not thrown away", await midRound.session.value?.sessionId ?
 
 // Retrying repeats the completion rather than restarting the game.
 StubProtocol.handler = { _ in
-    (200, Data(#"{"session_id":"g9","questions_total":2,"questions_correct":2,"accuracy":100,"feedback":"رائع","achievements_unlocked":[]}"#.utf8))
+    (200, Data(#"{"session_id":"g9","questions_total":2,"questions_correct":2,"score":20,"accuracy":100,"feedback":"رائع","achievements_unlocked":[]}"#.utf8))
 }
 await midRound.retryAction()
 expectEqual("completed on retry", await midRound.summary?.questionsCorrect ?? 0, 2)

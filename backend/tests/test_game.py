@@ -108,12 +108,21 @@ class FakeScope:
                 rows = [r for r in rows if r["id"] == wanted]
             return rows
         if table == "game_sessions":
-            return self.sessions
+            rows = self.sessions
+            if "id" in filters:
+                wanted = filters["id"].removeprefix("eq.")
+                rows = [r for r in rows if r["id"] == wanted]
+            return rows
         return []
 
     async def insert(self, table, payload):
         self.inserted.append((table, payload))
         if table == "game_sessions":
+            # Recorded, not just acknowledged — complete() looks the session up
+            # again, so a fake that forgets it cannot play a round through.
+            created = {"id": "session-1", "child_id": payload.get("child_id")}
+            if not any(r["id"] == "session-1" for r in self.sessions):
+                self.sessions.append(created)
             return [{"id": "session-1"}]
         if table == "game_answers":
             created = [{"id": f"a-{i}", **row} for i, row in enumerate(payload)]
@@ -535,23 +544,75 @@ async def test_question_ids_are_matched_by_position_not_insert_order(curated):
         assert stored[question.id]["question"] == question.question
 
 
-async def test_the_round_reports_no_points():
-    """Neither source scores anything.
+async def test_the_round_reports_points_and_accuracy_separately():
+    """Points and accuracy are different quantities.
 
-    `aneeswordgame.py` produces a question, four options, and which one is
-    right; `questions.json` the same. How many a child got right is a fact,
-    and a points total on top of it was invented here. The session still
-    stores one for the child's running total, but it does not come back.
+    Ten points per correct answer, and a percentage of the round. They happen
+    to coincide at a ten-question round and diverge at every other length, so
+    the response carries both rather than letting the client infer one from
+    the other.
     """
     from app.api.game import GameAnswerResponse, GameSummary as GameSummaryResponse
 
-    assert "points_awarded" not in GameAnswerResponse.model_fields
-    assert "score" not in GameSummaryResponse.model_fields
+    assert "points_awarded" in GameAnswerResponse.model_fields
     assert set(GameSummaryResponse.model_fields) == {
         "session_id",
         "questions_total",
         "questions_correct",
+        "score",
         "accuracy",
         "feedback",
         "achievements_unlocked",
     }
+
+
+async def test_a_full_round_plays_through_on_the_curated_questions(curated):
+    """start → answer all ten → complete, on datasets/questions.json.
+
+    Not stubs: the questions are the team's own file, the keys are the ones
+    the server recorded when the round opened, and the totals come back from
+    those recorded rows.
+    """
+    service, scope, _ = build(curated=curated)
+
+    session = await service.start("child-1", 10)
+    assert len(session.questions) == 10
+
+    keys = {row["id"]: row["correct_answer"] for row in scope.answers}
+
+    for question in session.questions:
+        # The key is never in what the client received; it is looked up by the
+        # id the server issued.
+        assert question.id in keys
+        outcome = await service.answer(
+            session.session_id, question.id, keys[question.id]
+        )
+        assert outcome.is_correct
+
+    summary = await service.complete(session.session_id)
+
+    assert summary.questions_total == 10
+    assert summary.questions_correct == 10
+    assert summary.accuracy == 100
+    assert summary.score == 10 * POINTS_PER_CORRECT
+
+
+async def test_a_wrong_answer_scores_the_round_down(curated):
+    """One deliberate miss, to prove the totals track what was recorded."""
+    service, scope, _ = build(curated=curated)
+
+    session = await service.start("child-1", 10)
+    keys = {row["id"]: row["correct_answer"] for row in scope.answers}
+
+    for index, question in enumerate(session.questions):
+        chosen = (
+            "إجابة خاطئة بوضوح" if index == 0 else keys[question.id]
+        )
+        outcome = await service.answer(session.session_id, question.id, chosen)
+        assert outcome.is_correct is (index != 0)
+
+    summary = await service.complete(session.session_id)
+
+    assert summary.questions_correct == 9
+    assert summary.accuracy == 90
+    assert summary.score == 9 * POINTS_PER_CORRECT
