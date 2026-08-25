@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import asyncio
 import csv
+import json
 import logging
 import pathlib
 import random
@@ -47,12 +48,19 @@ from app.verification.grounding import verify_question
 logger = logging.getLogger(__name__)
 
 WORD_BANK_FILENAME = "Anees_Curated_Word_Bank.csv"
+CURATED_QUESTIONS_FILENAME = "questions.json"
 
 
 def _word_bank_path() -> pathlib.Path:
     from app.core.config import get_settings
 
     return get_settings().resolved_datasets_dir / WORD_BANK_FILENAME
+
+
+def _curated_questions_path() -> pathlib.Path:
+    from app.core.config import get_settings
+
+    return get_settings().resolved_datasets_dir / CURATED_QUESTIONS_FILENAME
 
 DEFAULT_QUESTION_COUNT = 10
 MAX_QUESTION_COUNT = 20
@@ -116,6 +124,75 @@ class WordBank:
         return next((e for e in self._entries if normalize(e.word) == target), None)
 
 
+class CuratedQuestionBank:
+    """The team's hand-written questions from `datasets/questions.json`.
+
+    This file is the source of truth for لعبة الكلمات. Each record already
+    carries the question, four options, and the answer, so nothing here is
+    generated, rephrased, or re-scored — the round is served exactly as the
+    team wrote it.
+
+    It takes priority over the generated cache. Generation still exists for the
+    case where a round asks for more distinct questions than the file holds,
+    but with 100 curated records and a 10-question round it should not be
+    reached in normal use.
+    """
+
+    def __init__(self, path: pathlib.Path | None = None) -> None:
+        self._path = path or _curated_questions_path()
+        self._rows: list[dict] = []
+
+    @property
+    def is_ready(self) -> bool:
+        return bool(self._rows)
+
+    def __len__(self) -> int:
+        return len(self._rows)
+
+    def load(self) -> None:
+        if self._rows:
+            return
+        if not self._path.exists():
+            # Not fatal: the generated path still works. Logged loudly because
+            # serving generated questions when curated ones exist is exactly
+            # the drift this bank is meant to prevent.
+            logger.warning("curated questions not found: %s", self._path)
+            return
+
+        with open(self._path, encoding="utf-8") as handle:
+            records = json.load(handle)
+
+        for record in records:
+            word = (record.get("word") or "").strip()
+            question = (record.get("question") or "").strip()
+            answer = (record.get("answer") or "").strip()
+            options = [str(o).strip() for o in record.get("options") or []]
+
+            # A record whose answer is absent from its own options would send
+            # the child a question no choice can satisfy. Skip rather than
+            # serve it.
+            if not (word and question and answer) or answer not in options:
+                logger.warning("skipping malformed curated question: %r", word)
+                continue
+
+            self._rows.append(
+                {
+                    "word": word,
+                    "question": question,
+                    "correct_answer": answer,
+                    "wrong_answers": [o for o in options if o != answer],
+                }
+            )
+
+        logger.info("curated questions loaded (%s)", len(self._rows))
+
+    def sample(self, count: int) -> list[dict]:
+        picked = random.sample(self._rows, min(count, len(self._rows)))
+        # Copied because `_record_answers_scaffold` stamps an `id` onto each row
+        # it is handed, which would otherwise mutate the shared bank.
+        return [dict(row) for row in picked]
+
+
 class GeneratedQuestion(BaseModel):
     question: str = ""
     distractors: list[str] = Field(default_factory=list)
@@ -157,16 +234,26 @@ class GameSummary:
 class GameService:
     """Runs a round of لعبة الكلمات."""
 
-    def __init__(self, context: ServiceContext, word_bank: WordBank) -> None:
+    def __init__(
+        self,
+        context: ServiceContext,
+        word_bank: WordBank,
+        curated: CuratedQuestionBank | None = None,
+    ) -> None:
         self.context = context
         self.word_bank = word_bank
+        self.curated = curated
 
     # -- Starting a round ----------------------------------------------------
 
     async def start(self, child_id: str, question_count: int = DEFAULT_QUESTION_COUNT) -> GameSession:
         await self.context.owned_child(child_id)
 
-        if not self.word_bank.is_ready:
+        # Either source can carry a round on its own. Refusing because the CSV
+        # is missing while 100 curated questions are loaded would take the game
+        # down for no reason.
+        curated_ready = self.curated is not None and self.curated.is_ready
+        if not (curated_ready or self.word_bank.is_ready):
             raise UpstreamError("اللعبة غير متاحة حاليًا", code="word_bank_unavailable")
 
         count = max(1, min(question_count, MAX_QUESTION_COUNT))
@@ -184,12 +271,26 @@ class GameService:
         )
 
     async def _collect_questions(self, count: int) -> list[dict]:
-        """Fills a round from the cache, generating only what is missing."""
+        """Curated questions first, then the cache, then generation.
+
+        The order is the point. `datasets/questions.json` is what the team
+        actually wrote, so it is served before anything a model produced.
+        """
+        chosen: list[dict] = []
+        used_words: set[str] = set()
+
+        if self.curated is not None and self.curated.is_ready:
+            for row in self.curated.sample(count):
+                if row["word"] in used_words:
+                    continue
+                chosen.append(row)
+                used_words.add(row["word"])
+                if len(chosen) == count:
+                    return chosen
+
         cached = await self._read_cache(limit=count * 3)
         random.shuffle(cached)
 
-        chosen: list[dict] = []
-        used_words: set[str] = set()
         for row in cached:
             if row["word"] in used_words:
                 continue

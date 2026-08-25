@@ -15,6 +15,7 @@ from app.services.base import ServiceContext
 from app.services.game_service import (
     MAX_QUESTION_COUNT,
     POINTS_PER_CORRECT,
+    CuratedQuestionBank,
     GameService,
     WordBank,
 )
@@ -154,7 +155,7 @@ class FakeSupabase:
         return None
 
 
-def build(responses=(), *, scope=None, bank=None):
+def build(responses=(), *, scope=None, bank=None, curated=None):
     from app.core.config import Settings
     from app.core.security import CurrentUser
 
@@ -172,7 +173,7 @@ def build(responses=(), *, scope=None, bank=None):
     if bank is None:
         bank = WordBank()
         bank.load()
-    return GameService(context, bank), scope, supabase
+    return GameService(context, bank, curated), scope, supabase
 
 
 def one_word_bank(word="نقيق", meaning="صوت الضفدع") -> WordBank:
@@ -434,3 +435,75 @@ async def test_completing_an_unknown_round_is_a_not_found():
     service, _, _ = build(scope=FakeScope(answers=[]))
     with pytest.raises(NotFoundError):
         await service.complete("nope")
+
+
+# ---------------------------------------------------------------------------
+# Curated questions — datasets/questions.json is the source of truth
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture(scope="module")
+def curated() -> CuratedQuestionBank:
+    bank = CuratedQuestionBank()
+    bank.load()
+    return bank
+
+
+def test_the_curated_question_file_loads(curated):
+    assert curated.is_ready
+    assert len(curated) == 100
+
+
+def test_curated_records_are_served_exactly_as_written(curated):
+    """No rephrasing, no regenerated distractors, no re-scoring.
+
+    The four options a child sees must be the four the team wrote, and the
+    answer must be one of them.
+    """
+    from app.services.game_service import _curated_questions_path
+
+    source = {
+        record["word"]: record
+        for record in json.loads(_curated_questions_path().read_text(encoding="utf-8"))
+    }
+
+    for row in curated.sample(len(curated)):
+        original = source[row["word"]]
+        assert row["question"] == original["question"]
+        assert row["correct_answer"] == original["answer"]
+        assert set([row["correct_answer"], *row["wrong_answers"]]) == set(
+            original["options"]
+        )
+        assert len(row["wrong_answers"]) == 3
+
+
+async def test_a_round_prefers_curated_questions_over_generation(curated):
+    """The cache is warm and the model is available; neither should be used
+    while the team's own questions can fill the round."""
+    service, _, _ = build(scope=FakeScope(cached=cached_rows(20)), curated=curated)
+    provider = service.context.ai._provider
+
+    session = await service.start("child-1", 10)
+
+    curated_questions = {row["question"] for row in curated.sample(len(curated))}
+    assert len(session.questions) == 10
+    assert provider.calls == [], "curated questions must not call the model"
+    for question in session.questions:
+        assert question.question in curated_questions
+
+
+async def test_a_curated_round_still_hides_the_answer_key(curated):
+    service, _, _ = build(curated=curated)
+    session = await service.start("child-1", 6)
+
+    for question in session.questions:
+        assert len(question.options) == 4
+        assert not hasattr(question, "correct_answer")
+
+
+async def test_a_curated_round_does_not_repeat_a_word(curated):
+    service, _, _ = build(curated=curated)
+    session = await service.start("child-1", MAX_QUESTION_COUNT)
+
+    texts = [question.question for question in session.questions]
+    assert len(texts) == len(set(texts))

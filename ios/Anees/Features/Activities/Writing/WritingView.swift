@@ -162,15 +162,13 @@ struct WritingView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
 
-            if check.errors.isEmpty {
-                // A clean sentence is the whole goal. Say so plainly rather
-                // than showing an empty corrections list.
-                ActivityEmpty(
-                    symbol: "🎉",
-                    title: "جملتك صحيحة بالكامل",
-                    message: "أحسنت! جرّب جملة أطول قليلًا في المرة القادمة"
-                )
-            } else {
+            // Nothing is shown for a clean sentence beyond the server's own
+            // feedback above, which already congratulates the child in the
+            // words `spell_checker.py` chose ("ممتاز! جملتك صحيحة بالكامل! 🎉").
+            // This used to add a second congratulation of its own, including
+            // advice to "try a longer sentence next time" — coaching the
+            // corrector never gave and does not measure.
+            if !check.errors.isEmpty {
                 corrections(check)
             }
 

@@ -74,7 +74,11 @@ async def start(
     Questions come from a shared cache keyed on the curated word bank, so a warm
     cache serves a round without a single model call.
     """
-    service = GameService(service_context(request, user), request.app.state.word_bank)
+    service = GameService(
+        service_context(request, user),
+        request.app.state.word_bank,
+        getattr(request.app.state, "curated_questions", None),
+    )
     session = await service.start(payload.child_id, payload.question_count)
     return GameSession(
         session_id=session.session_id,
@@ -92,7 +96,11 @@ async def answer(
     user: CurrentUser = Depends(current_user),
 ) -> GameAnswerResponse:
     """Grades one answer against the key stored when the round opened."""
-    service = GameService(service_context(request, user), request.app.state.word_bank)
+    service = GameService(
+        service_context(request, user),
+        request.app.state.word_bank,
+        getattr(request.app.state, "curated_questions", None),
+    )
     outcome = await service.answer(
         payload.session_id, payload.question_id, payload.selected
     )
@@ -114,7 +122,11 @@ async def complete(
     The score is derived from the per-answer rows the server recorded, never
     from a total the client reports.
     """
-    service = GameService(service_context(request, user), request.app.state.word_bank)
+    service = GameService(
+        service_context(request, user),
+        request.app.state.word_bank,
+        getattr(request.app.state, "curated_questions", None),
+    )
     summary = await service.complete(
         payload.session_id, duration_seconds=payload.duration_seconds
     )
