@@ -11,6 +11,7 @@
 #   pytest             the backend behaves
 #   verify-api-contract  the two agree on paths
 #   verify-sql         the database enforces ownership
+#   audit-security     no secrets, and the protections have tests
 #
 # Usage: ./scripts/verify-all.sh
 set -uo pipefail
