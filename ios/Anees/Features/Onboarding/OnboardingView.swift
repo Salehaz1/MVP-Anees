@@ -30,7 +30,11 @@ struct OnboardingView: View {
                 }
                 .buttonStyle(.appPrimary)
 
-                Button("لدي حساب") {
+                // Labelled for what it does, not for who taps it. "لدي حساب"
+                // described the user rather than the destination, and sits next
+                // to a primary button that reaches the same login screen — so a
+                // returning parent had no way to tell the two apart.
+                Button("تسجيل الدخول") {
                     session.completeOnboarding()
                 }
                 .buttonStyle(.appTertiary)
