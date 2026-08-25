@@ -507,3 +507,51 @@ async def test_a_curated_round_does_not_repeat_a_word(curated):
 
     texts = [question.question for question in session.questions]
     assert len(texts) == len(set(texts))
+
+
+async def test_question_ids_are_matched_by_position_not_insert_order(curated):
+    """A reordered insert must not staple the wrong answer key to a question.
+
+    The returned representation of a bulk insert is not promised to come back
+    in the order it was sent. Matching on `position` is what keeps grading
+    honest if it ever does not.
+    """
+
+    class ReversingScope(FakeScope):
+        async def insert(self, table, payload):
+            created = await super().insert(table, payload)
+            if table == "game_answers" and isinstance(created, list):
+                return list(reversed(created))
+            return created
+
+    service, scope, _ = build(scope=ReversingScope(), curated=curated)
+    session = await service.start("child-1", 5)
+
+    # Every presented question must carry the id of the stored row that holds
+    # its own answer key.
+    stored = {row["id"]: row for row in scope.answers}
+    for question in session.questions:
+        assert question.id in stored
+        assert stored[question.id]["question"] == question.question
+
+
+async def test_the_round_reports_no_points():
+    """Neither source scores anything.
+
+    `aneeswordgame.py` produces a question, four options, and which one is
+    right; `questions.json` the same. How many a child got right is a fact,
+    and a points total on top of it was invented here. The session still
+    stores one for the child's running total, but it does not come back.
+    """
+    from app.api.game import GameAnswerResponse, GameSummary as GameSummaryResponse
+
+    assert "points_awarded" not in GameAnswerResponse.model_fields
+    assert "score" not in GameSummaryResponse.model_fields
+    assert set(GameSummaryResponse.model_fields) == {
+        "session_id",
+        "questions_total",
+        "questions_correct",
+        "accuracy",
+        "feedback",
+        "achievements_unlocked",
+    }

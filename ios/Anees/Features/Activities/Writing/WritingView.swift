@@ -179,21 +179,15 @@ struct WritingView: View {
         }
     }
 
+    /// The corrections themselves, and nothing else.
+    ///
+    /// The rewritten sentence used to sit above these. `spell_checker.py`
+    /// never produces one — it was assembled on the server by applying the
+    /// corrections back onto the child's text — and handing a child the
+    /// finished sentence invites copying it instead of reading why each word
+    /// changed.
     private func corrections(_ check: WritingCheck) -> some View {
         VStack(alignment: .leading, spacing: AppSpacing.md) {
-            SectionHeader(title: "الجملة بعد التصحيح")
-
-            Text(check.correctedText)
-                .font(AppTypography.readingBody)
-                .foregroundStyle(AppColors.ink)
-                .arabicReadingText()
-                .padding(AppSpacing.md)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(
-                    RoundedRectangle(cornerRadius: AppCornerRadius.lg, style: .continuous)
-                        .fill(AppColors.successSoft)
-                )
-
             SectionHeader(title: "ما الذي تغيّر؟")
 
             ForEach(check.errors) { error in

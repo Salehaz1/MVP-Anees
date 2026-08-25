@@ -117,8 +117,15 @@ enum LearningModule: String, CaseIterable, Identifiable {
 
     /// The six shipping modules, in home-screen order. Excludes `voiceBuddy`,
     /// which renders separately as a locked "قريبًا" tile.
+    /// What the home grid offers.
+    ///
+    /// `reading` is built and its endpoints are live, but it is not offered —
+    /// اصنع قصتك covers the same ground for the child and shares the passage
+    /// composition underneath. `voiceBuddy` is unbuilt and no longer shown as a
+    /// coming-soon tile; a locked card teaches a child to keep tapping
+    /// something that never opens.
     static var available: [LearningModule] {
-        [.writing, .reading, .game, .story, .pronunciation, .handwriting]
+        [.writing, .game, .story, .pronunciation, .handwriting]
     }
 }
 

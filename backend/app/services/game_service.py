@@ -521,6 +521,27 @@ class GameService:
                 for index, row in enumerate(prepared)
             ],
         )
+        # Matched on `position`, not on the order the insert came back in.
+        #
+        # A bulk insert's returned representation is not promised to be in the
+        # order it was sent. If it ever came back reordered, `zip` would staple
+        # question 3's id onto question 1, and the child would then be graded
+        # against a different question's answer key — every answer wrong for no
+        # reason the child could see. `position` is written on the way in, so
+        # it is the thing to trust.
+        by_position = {
+            row["position"]: row["id"]
+            for row in rows
+            if row.get("position") is not None and row.get("id")
+        }
+        if len(by_position) == len(prepared):
+            for index, prepared_row in enumerate(prepared):
+                prepared_row["id"] = by_position[index]
+            return
+
+        # The column was not echoed back. Fall back to order rather than
+        # leaving the round without ids, but say so — grading depends on this.
+        logger.warning("game_answers insert did not echo position; falling back to order")
         for prepared_row, stored in zip(prepared, rows):
             prepared_row["id"] = stored["id"]
 

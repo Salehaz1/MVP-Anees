@@ -151,8 +151,11 @@ expect("all Arabic", messages.allSatisfy { message in
 
 // ─────────────────────────────────────────────────────────────
 section("Models · LearningModule integrity")
-expectEqual("available count", LearningModule.available.count, 6)
+expectEqual("available count", LearningModule.available.count, 5)
 expect("voiceBuddy excluded", !LearningModule.available.contains(.voiceBuddy))
+// رفيق القراءة is built and its endpoints stay live; it is simply not offered
+// on the home grid. اصنع قصتك covers the same ground for the child.
+expect("reading not offered", !LearningModule.available.contains(.reading))
 expect("ids unique", Set(LearningModule.allCases.map(\.id)).count == LearningModule.allCases.count)
 expect("all have Arabic titles", LearningModule.allCases.allSatisfy { module in
     module.title.unicodeScalars.contains { (0x0600...0x06FF).contains($0.value) }
@@ -718,7 +721,10 @@ StubProtocol.handler = { _ in
 }
 await writing.check()
 expectEqual("errors decoded", await writing.state.value?.errors.count ?? 0, 2)
-expectEqual("corrected text", await writing.state.value?.correctedText ?? "", "ذهب محمد إلى المدرسة")
+// The reply carries no rewritten sentence and no score. Extra keys in the
+// payload must be ignored rather than fail decoding, since the server still
+// stores both on the attempt.
+expectEqual("feedback decoded", await writing.state.value?.feedback ?? "", "قريب")
 
 section("مصحح الكتابة · empty input is not submitted")
 let emptyWriting = await WritingViewModel(api: stubbedAPI(), childId: "c1")

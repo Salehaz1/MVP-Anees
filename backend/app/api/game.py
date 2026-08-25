@@ -45,7 +45,6 @@ class GameAnswerResponse(AneesModel):
     is_correct: bool
     correct_answer: str
     explanation: str = ""
-    points_awarded: int = Field(ge=0)
 
 
 class GameCompleteRequest(AneesModel):
@@ -54,10 +53,19 @@ class GameCompleteRequest(AneesModel):
 
 
 class GameSummary(AneesModel):
+    """How the round went.
+
+    No points. Neither `aneeswordgame.py` nor `datasets/questions.json` scores
+    anything — they produce a question, four options, and which one is right.
+    How many were answered correctly is a fact; a points total on top of it was
+    invented here, and sat next to the accuracy figure looking like a second
+    percentage. The session still stores one, which is what feeds the child's
+    running total and لوحة الأهل.
+    """
+
     session_id: str
     questions_total: int
     questions_correct: int
-    score: int = Field(ge=0)
     accuracy: int = Field(ge=0, le=100)
     feedback: str = ""
     achievements_unlocked: list[str] = []
@@ -107,7 +115,6 @@ async def answer(
     return GameAnswerResponse(
         is_correct=outcome.is_correct,
         correct_answer=outcome.correct_answer,
-        points_awarded=outcome.points_awarded,
     )
 
 
@@ -134,7 +141,6 @@ async def complete(
         session_id=summary.session_id,
         questions_total=summary.questions_total,
         questions_correct=summary.questions_correct,
-        score=summary.score,
         accuracy=summary.accuracy,
         feedback=summary.feedback,
         achievements_unlocked=summary.achievements_unlocked,

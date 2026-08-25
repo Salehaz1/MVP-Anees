@@ -19,7 +19,7 @@ struct ChildSelectionView: View {
                         .font(AppTypography.title)
                         .foregroundStyle(AppColors.ink)
                     if let parent = session.parent {
-                        Text("حساب \(parent.name)")
+                        Text("حساب \(parent.name.bidiIsolated)")
                             .font(AppTypography.callout)
                             .foregroundStyle(AppColors.inkSoft)
                     }

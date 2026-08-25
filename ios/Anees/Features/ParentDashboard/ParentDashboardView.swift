@@ -41,12 +41,16 @@ struct ParentDashboardView: View {
 
     var body: some View {
         Group {
-            if model.isLoading && model.progress == nil {
-                loading
-            } else if let message = model.errorMessage, model.progress == nil {
-                failure(message)
-            } else if let progress = model.progress {
+            if let progress = model.progress {
                 content(progress)
+            } else if let message = model.errorMessage {
+                failure(message)
+            } else {
+                // Everything else is "not here yet", including the frame before
+                // `.task` has run. This used to be three conditions with no
+                // else, so that first frame — not loading, no data, no error —
+                // matched none of them and the parent got a blank screen.
+                loading
             }
         }
         .task { await model.load() }

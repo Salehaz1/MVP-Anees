@@ -73,8 +73,6 @@ struct HomeView: View {
                         ActivityCard(module: module) { openModule = module }
                     }
                 }
-
-                ActivityCard(module: .voiceBuddy, isLocked: true) {}
             }
 
             TipCard(title: "نصيحة اليوم 💡", message: Self.tipOfTheDay())
@@ -84,7 +82,11 @@ struct HomeView: View {
     private var greeting: some View {
         HStack(alignment: .top, spacing: AppSpacing.md) {
             VStack(alignment: .leading, spacing: AppSpacing.xs) {
-                Text("أهلاً \(child.name)! 👋")
+                // Isolated: a name is arbitrary text of unknown direction, and
+                // dropping one unmarked into an RTL sentence lets bidi reorder
+                // it against the "!" — a Latin name rendered mangled next to
+                // the greeting.
+                Text("أهلاً \(child.name.bidiIsolated)! 👋")
                     .font(AppTypography.title)
                     .foregroundStyle(AppColors.ink)
                 Text(Self.greetingSubtitle())

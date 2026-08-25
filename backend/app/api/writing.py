@@ -39,10 +39,14 @@ class WritingCheckResponse(AneesModel):
     and nothing else, and a percentage on top of a child's sentence is a
     judgement it never makes. The stored attempt still carries a score, which
     is what لوحة الأهل averages and the تحسن في الكتابة achievement reads.
+
+    No rewritten sentence either. `corrected_text` was assembled here by applying
+    the corrections back onto the child's text; the corrector returns no such
+    field, and handing a child the finished sentence invites copying it instead
+    of reading why each word changed. It is still stored on the attempt.
     """
 
     original_text: str
-    corrected_text: str
     errors: list[WritingError] = []
     feedback: str = ""
 
@@ -63,7 +67,6 @@ async def check_writing(
 
     return WritingCheckResponse(
         original_text=result.original_text,
-        corrected_text=result.corrected_text,
         errors=[
             WritingError(
                 word=item.word,

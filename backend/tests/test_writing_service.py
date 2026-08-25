@@ -410,19 +410,21 @@ async def test_the_verification_layer_cannot_catch_a_grammatical_false_positive(
     )
 
 
-async def test_the_child_facing_response_carries_no_score():
+async def test_the_child_facing_response_is_feedback_and_errors_only():
     """`spell_checker.py` returns a feedback line and a list of errors.
 
-    A percentage is a judgement it never makes, so it does not go back to the
-    child. The stored attempt keeps one — that is what لوحة الأهل averages and
-    the تحسن في الكتابة achievement reads — but it is not part of the reply.
+    Neither a percentage nor a rewritten sentence comes back with it. The score
+    is a judgement the corrector never makes, and `corrected_text` was
+    assembled here rather than returned by it. Both are still stored on the
+    attempt — that is what لوحة الأهل averages and the achievements read — but
+    neither is part of the child's reply.
     """
     from app.api.writing import WritingCheckResponse
 
     assert "score" not in WritingCheckResponse.model_fields
+    assert "corrected_text" not in WritingCheckResponse.model_fields
     assert set(WritingCheckResponse.model_fields) == {
         "original_text",
-        "corrected_text",
         "errors",
         "feedback",
     }

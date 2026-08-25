@@ -233,7 +233,7 @@ struct GameView: View {
                 Image(systemName: answer.isCorrect ? AppIcons.correct : AppIcons.tryAgain)
                     .foregroundStyle(answer.isCorrect ? AppColors.success : AppColors.warning)
                 Text(answer.isCorrect
-                     ? "أحسنت! +\(answer.pointsAwarded.arabicCount) نقاط"
+                     ? "أحسنت!"
                      : "الإجابة الصحيحة: \(answer.correctAnswer)")
                     .font(AppTypography.bodyEmphasis)
                     .foregroundStyle(AppColors.ink)
@@ -274,16 +274,13 @@ struct GameView: View {
                     .foregroundStyle(AppColors.ink)
                     .multilineTextAlignment(.center)
 
-                HStack(spacing: AppSpacing.md) {
-                    StatCard(
-                        value: summary.score.arabicCount, label: "نقطة",
-                        icon: AppIcons.star, accent: AppColors.amber
-                    )
-                    StatCard(
-                        value: summary.accuracy.arabicCount + "%", label: "الدقة",
-                        icon: "target", accent: AppColors.teal
-                    )
-                }
+                // Accuracy alone. There was a points tile beside this, and
+                // "100 نقطة" next to "100%" read as the same number twice —
+                // for a scoring the word game's sources do not define.
+                StatCard(
+                    value: summary.accuracy.arabicCount + "%", label: "الدقة",
+                    icon: "target", accent: AppColors.teal
+                )
 
                 if !summary.achievementsUnlocked.isEmpty {
                     UnlockedBanner(count: summary.achievementsUnlocked.count)
