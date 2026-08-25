@@ -33,10 +33,17 @@ class WritingError(AneesModel):
 
 
 class WritingCheckResponse(AneesModel):
+    """What the child sees back.
+
+    No score. `spell_checker.py` returns a feedback line and a list of errors
+    and nothing else, and a percentage on top of a child's sentence is a
+    judgement it never makes. The stored attempt still carries a score, which
+    is what لوحة الأهل averages and the تحسن في الكتابة achievement reads.
+    """
+
     original_text: str
     corrected_text: str
     errors: list[WritingError] = []
-    score: int = Field(ge=0, le=100)
     feedback: str = ""
 
 
@@ -65,6 +72,5 @@ async def check_writing(
             )
             for item in result.errors
         ],
-        score=result.score,
         feedback=result.feedback,
     )

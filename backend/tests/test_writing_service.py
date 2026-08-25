@@ -408,3 +408,21 @@ async def test_the_verification_layer_cannot_catch_a_grammatical_false_positive(
         "the verification layer is not expected to catch this — "
         "the prompt rule is what prevents it"
     )
+
+
+async def test_the_child_facing_response_carries_no_score():
+    """`spell_checker.py` returns a feedback line and a list of errors.
+
+    A percentage is a judgement it never makes, so it does not go back to the
+    child. The stored attempt keeps one — that is what لوحة الأهل averages and
+    the تحسن في الكتابة achievement reads — but it is not part of the reply.
+    """
+    from app.api.writing import WritingCheckResponse
+
+    assert "score" not in WritingCheckResponse.model_fields
+    assert set(WritingCheckResponse.model_fields) == {
+        "original_text",
+        "corrected_text",
+        "errors",
+        "feedback",
+    }

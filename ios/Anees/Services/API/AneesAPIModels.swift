@@ -27,11 +27,11 @@ struct WritingError: Decodable, Sendable, Identifiable {
     var id: String { "\(word)→\(correction)" }
 }
 
+/// No score: `spell_checker.py` returns feedback and errors, nothing more.
 struct WritingCheck: Decodable, Sendable {
     let originalText: String
     let correctedText: String
     let errors: [WritingError]
-    let score: Int
     let feedback: String
 }
 

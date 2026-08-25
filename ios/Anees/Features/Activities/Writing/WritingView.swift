@@ -152,15 +152,13 @@ struct WritingView: View {
 
     private func result(_ check: WritingCheck) -> some View {
         VStack(alignment: .leading, spacing: AppSpacing.lg) {
-            HStack(alignment: .top, spacing: AppSpacing.lg) {
-                ScoreBadge(score: check.score)
-
-                Text(check.feedback)
-                    .font(AppTypography.body)
-                    .foregroundStyle(AppColors.ink)
-                    .arabicText()
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
+            // The server's own feedback line, alone. There was a percentage
+            // beside it; the corrector never produces one.
+            Text(check.feedback)
+                .font(AppTypography.body)
+                .foregroundStyle(AppColors.ink)
+                .arabicText()
+                .frame(maxWidth: .infinity, alignment: .leading)
 
             // Nothing is shown for a clean sentence beyond the server's own
             // feedback above, which already congratulates the child in the
