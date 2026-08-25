@@ -65,6 +65,29 @@ expectEqual("0.60", 0.6.arabicPercent, "60%")
 expectEqual("above 1", 1.4.arabicPercent, "100%")
 expectEqual("below 0", (-0.2).arabicPercent, "0%")
 
+section("Locale · Arabic counted nouns take five forms, not two")
+// The bug this pins: a two-day streak rendered "2 أيام", and an
+// eleven-year-old — inside the app's own 6–11 audience — got "11 سنوات".
+expectEqual("1 day", 1.arabicDays, "يوم")
+expectEqual("2 days", 2.arabicDays, "يومان")
+expectEqual("3 days", 3.arabicDays, "3 أيام")
+expectEqual("10 days", 10.arabicDays, "10 أيام")
+expectEqual("11 days", 11.arabicDays, "11 يومًا")
+expectEqual("99 days", 99.arabicDays, "99 يومًا")
+// Band is decided by the last two digits, so 103 behaves like 3.
+expectEqual("103 days", 103.arabicDays, "103 أيام")
+expectEqual("100 days", 100.arabicDays, "100 يوم")
+
+expectEqual("6 years", 6.arabicYears, "6 سنوات")
+expectEqual("11 years", 11.arabicYears, "11 سنة")
+expectEqual("2 years", 2.arabicYears, "سنتان")
+
+// The adjective has to agree with the counted noun, not sit fixed.
+expectEqual("streak 1", 1.arabicConsecutiveDays, "يوم واحد")
+expectEqual("streak 2", 2.arabicConsecutiveDays, "يومان متتاليان")
+expectEqual("streak 7", 7.arabicConsecutiveDays, "7 أيام متتالية")
+expectEqual("streak 11", 11.arabicConsecutiveDays, "11 يومًا متتاليًا")
+
 section("Locale · week starts Saturday")
 expectEqual("firstWeekday", AppLocale.calendar.firstWeekday, 7)
 expectEqual("first symbol", AppLocale.weekdaySymbols.first ?? "", "سبت")

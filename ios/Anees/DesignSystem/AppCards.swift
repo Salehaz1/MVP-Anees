@@ -219,7 +219,7 @@ struct StreakCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: AppSpacing.sm) {
             HStack {
-                Text("\(streakDays) أيام متتالية")
+                Text(streakDays.arabicConsecutiveDays)
                     .font(AppTypography.bodyEmphasis)
                     .foregroundStyle(AppColors.onBrand)
 

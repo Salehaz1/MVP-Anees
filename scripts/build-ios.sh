@@ -56,6 +56,11 @@ simulator)
         echo "  xcrun simctl boot 'iPhone 16' && open -a Simulator"
         exit 1
     fi
+    # Same reason as the Xcode scheme's pre-action in ios/project.yml: launching
+    # against a stopped backend produces a connection error that reads as a
+    # network fault. No-op when it is already serving, and never fatal.
+    "$REPO_ROOT/scripts/dev.sh" --ensure --ml || true
+
     echo "Building for simulator $device..."
     xcodebuild -project Anees.xcodeproj -scheme Anees \
         -sdk iphonesimulator -configuration Debug \

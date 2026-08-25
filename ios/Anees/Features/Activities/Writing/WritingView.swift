@@ -98,6 +98,17 @@ struct WritingView: View {
                     .font(AppTypography.body)
                     .foregroundStyle(AppColors.ink)
                     .lineSpacing(AppTypography.lineSpacing)
+                    // `.trailing` looks wrong here and is not. Do not "fix" it
+                    // to `.leading` without re-testing on a device.
+                    //
+                    // The placeholder Text beside it honours the root's RTL
+                    // environment, but TextEditor is UIKit-backed and resolves
+                    // its alignment in left-to-right terms regardless — so an
+                    // empty field put the caret at the far *left* while the
+                    // placeholder sat right. `.leading` was tried first and
+                    // changed nothing; `.trailing` is what actually puts the
+                    // caret at the right edge, where Arabic starts.
+                    .multilineTextAlignment(.trailing)
                     .focused($isWriting)
                     .scrollContentBackground(.hidden)
                     .padding(AppSpacing.sm)

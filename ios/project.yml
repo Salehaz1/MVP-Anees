@@ -110,3 +110,20 @@ schemes:
         - AneesUITests
     run:
       config: Debug
+      # Running from Xcode against a stopped backend is the single most common
+      # way to see "تعذّر الاتصال", which reads as a network fault and is not
+      # one — the Simulator reaches 127.0.0.1:8000 fine, verified in Simulator
+      # Safari. Starting it here removes the failure mode rather than reporting
+      # it better.
+      #
+      # `--ensure` is a no-op when the server is already serving, so this costs
+      # nothing on every run after the first. It never blocks the Run action:
+      # working on UI with no backend is legitimate, and the app already names
+      # the cause precisely in DEBUG.
+      #
+      # Run-action only, so archives and Release builds are untouched.
+      preActions:
+        - name: Ensure the Anees backend is running
+          settingsTarget: Anees
+          script: |
+            "$SRCROOT/../scripts/dev.sh" --ensure --ml || true

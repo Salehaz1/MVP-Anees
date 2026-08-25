@@ -6,9 +6,18 @@
 # nothing listening there every AI feature fails as "تعذّر الاتصال" — which reads
 # as a network problem and is actually a stopped server.
 #
-#   ./scripts/dev.sh          start the backend
-#   ./scripts/dev.sh --ml     also load the pronunciation and handwriting models
-#   ./scripts/dev.sh --stop   stop it
+# 127.0.0.1 is correct for the **Simulator**, which shares the Mac's network
+# stack — verified by loading the health endpoint in Simulator Safari. A
+# physical device does not, and needs API_HOST set to the Mac's LAN address.
+#
+#   ./scripts/dev.sh            start the backend
+#   ./scripts/dev.sh --ml       also load the pronunciation and handwriting models
+#   ./scripts/dev.sh --ensure   start only if it is not already serving
+#   ./scripts/dev.sh --stop     stop it
+#
+# `--ensure` is the idempotent form, safe to call on every app launch. It is
+# wired into the Xcode scheme's pre-action (ios/project.yml) so running the app
+# from Xcode cannot silently start it against a dead backend.
 set -uo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -16,9 +25,64 @@ cd "$REPO_ROOT/backend"
 
 LOG=/tmp/anees-backend.log
 PORT=8000
+HEALTH="http://127.0.0.1:$PORT/api/v1/health"
+READY="http://127.0.0.1:$PORT/api/v1/ready"
 
-if [ "${1:-}" = "--stop" ]; then
-    pkill -f "uvicorn app.main:app" && echo "stopped." || echo "not running."
+# Each flag is checked independently. This used to test only $1, so
+# `--ensure --ml` silently dropped the models and the pronunciation and
+# handwriting activities came back "disabled" with no indication why.
+want_ml=false
+ensure=false
+stop=false
+for arg in "$@"; do
+    case "$arg" in
+        --ml)     want_ml=true ;;
+        --ensure) ensure=true ;;
+        --stop)   stop=true ;;
+        -h|--help) sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        *) echo "Unknown option: $arg"; exit 1 ;;
+    esac
+done
+
+if [ "$stop" = true ]; then
+    if ! pkill -f "uvicorn app.main:app"; then
+        echo "not running."
+        exit 0
+    fi
+    # uvicorn returns from pkill long before it releases the port, so
+    # `dev.sh --stop && dev.sh --ml` used to fail with "Something is already
+    # listening on 8000" — a stop that reports success and then blocks the
+    # restart is worse than one that is slow.
+    for _ in $(seq 1 20); do
+        lsof -ti ":$PORT" >/dev/null 2>&1 || break
+        sleep 0.5
+    done
+    if lsof -ti ":$PORT" >/dev/null 2>&1; then
+        echo "stopped, but something still holds :$PORT."
+        exit 1
+    fi
+    echo "stopped."
+    exit 0
+fi
+
+serving() { curl -s -m 2 "$HEALTH" >/dev/null 2>&1; }
+
+# Reports which optional models the running server actually loaded, so a
+# request for --ml against an already-running server without them is visible
+# rather than surfacing later as an activity that will not open.
+models_loaded() {
+    curl -s -m 10 "$READY" 2>/dev/null \
+        | grep -q '"pronunciation_model": *"ok"'
+}
+
+if [ "$ensure" = true ] && serving; then
+    if [ "$want_ml" = true ] && ! models_loaded; then
+        echo "Backend already running, but WITHOUT the ML models."
+        echo "Pronunciation and handwriting will not work. To load them:"
+        echo "  ./scripts/dev.sh --stop && ./scripts/dev.sh --ml"
+        exit 0
+    fi
+    echo "Backend already serving on :$PORT."
     exit 0
 fi
 
@@ -33,8 +97,10 @@ if [ ! -f .env ]; then
     exit 1
 fi
 
+# Something on the port that does not answer /health is not our server. Killing
+# it blindly would be worse than refusing.
 if lsof -ti ":$PORT" >/dev/null 2>&1; then
-    echo "Something is already listening on $PORT."
+    echo "Something is already listening on $PORT but not answering $HEALTH."
     echo "Stop it with: ./scripts/dev.sh --stop"
     exit 1
 fi
@@ -42,7 +108,7 @@ fi
 # Both models are off by default: loading them pulls ~360 MB and ~10 MB and adds
 # seconds to startup, which most work does not need.
 extra=""
-if [ "${1:-}" = "--ml" ]; then
+if [ "$want_ml" = true ]; then
     extra="PRONUNCIATION_MODEL_ENABLED=true HANDWRITING_MODEL_ENABLED=true"
     echo "Loading the ML models — first run downloads ~360 MB."
 fi
@@ -52,21 +118,20 @@ env $extra nohup .venv/bin/python -m uvicorn app.main:app \
     --host 0.0.0.0 --port "$PORT" > "$LOG" 2>&1 &
 
 for _ in $(seq 1 40); do
-    if curl -s -m 2 "http://127.0.0.1:$PORT/api/v1/health" >/dev/null 2>&1; then
+    if serving; then
         break
     fi
     sleep 1
 done
 
-if ! curl -s -m 3 "http://127.0.0.1:$PORT/api/v1/health" >/dev/null 2>&1; then
+if ! serving; then
     echo "Failed to start. Last lines of $LOG:"
     tail -20 "$LOG"
     exit 1
 fi
 
 echo
-curl -s -m 15 "http://127.0.0.1:$PORT/api/v1/ready" \
-    | python3 -m json.tool 2>/dev/null || true
+curl -s -m 15 "$READY" | python3 -m json.tool 2>/dev/null || true
 echo
 echo "Logs:  tail -f $LOG"
 echo "Stop:  ./scripts/dev.sh --stop"

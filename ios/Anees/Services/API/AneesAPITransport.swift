@@ -187,7 +187,10 @@ enum APIError: LocalizedError, Equatable {
             // missing network, and "check your internet" sends you looking in
             // the wrong place. Release builds keep the plain message — a parent
             // cannot start a server.
-            return "تعذّر الاتصال بالخادم. تأكد من تشغيله: ./scripts/dev.sh"
+            // Isolated because bidi reordering split the path across the line
+            // break as "." then "scripts/dev.sh", which is not a command
+            // anyone can run.
+            return "تعذّر الاتصال بالخادم. تأكد من تشغيله: \("./scripts/dev.sh".forcedLTR)"
             #else
             return "تعذّر الاتصال. تحقق من الإنترنت وحاول مرة أخرى"
             #endif

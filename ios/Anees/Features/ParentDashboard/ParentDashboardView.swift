@@ -71,13 +71,13 @@ struct ParentDashboardView: View {
                 .foregroundStyle(AppColors.ink)
 
             HStack(spacing: AppSpacing.sm) {
-                Text("\(progress.age.arabicCount) سنوات")
+                Text(progress.age.arabicYears)
                     .font(AppTypography.callout)
                     .foregroundStyle(AppColors.inkSoft)
                 AppBadge(text: LearningLevel(rawValue: progress.level)?.title ?? progress.level)
                 if progress.streakDays > 0 {
                     AppBadge(
-                        text: "\(progress.streakDays.arabicCount) أيام 🔥",
+                        text: "\(progress.streakDays.arabicDays) 🔥",
                         tint: AppColors.warning, fill: AppColors.warningSoft
                     )
                 }

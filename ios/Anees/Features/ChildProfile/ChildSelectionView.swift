@@ -76,7 +76,7 @@ private struct ChildCard: View {
 
             if child.streakDays > 0 {
                 AppBadge(
-                    text: "\(child.streakDays.arabicCount) أيام 🔥",
+                    text: "\(child.streakDays.arabicDays) 🔥",
                     tint: AppColors.warning,
                     fill: AppColors.warningSoft
                 )

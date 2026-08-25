@@ -97,6 +97,80 @@ extension Int {
     var arabicCount: String {
         AppLocale.count.string(from: NSNumber(value: self)) ?? String(self)
     }
+
+    /// Arabic counted nouns take five forms, not English's two.
+    ///
+    ///     1        يوم        singular, numeral dropped
+    ///     2        يومان      dual, numeral dropped
+    ///     3–10     ٣ أيام     plural of paucity
+    ///     11–99    ١١ يومًا    singular accusative
+    ///     100+     ١٠٠ يوم    singular
+    ///
+    /// The band is decided by the last two digits, so 103 behaves like 3 and
+    /// 111 like 11. Writing "٢ أيام" or "١١ أيام" is what marks an interface as
+    /// translated rather than written in Arabic — the opposite of this product.
+    func arabicCounted(
+        singular: String,
+        dual: String,
+        plural: String,
+        accusative: String
+    ) -> String {
+        let n = abs(self)
+        let lastTwo = n % 100
+        switch n {
+        case 0:
+            return "\(arabicCount) \(plural)"
+        case 1:
+            return singular
+        case 2:
+            return dual
+        default:
+            if (3...10).contains(lastTwo) {
+                return "\(arabicCount) \(plural)"
+            }
+            if (11...99).contains(lastTwo) {
+                return "\(arabicCount) \(accusative)"
+            }
+            return "\(arabicCount) \(singular)"
+        }
+    }
+
+    /// "يوم" · "يومان" · "٣ أيام" · "١١ يومًا"
+    var arabicDays: String {
+        arabicCounted(
+            singular: "يوم", dual: "يومان", plural: "أيام", accusative: "يومًا"
+        )
+    }
+
+    /// "سنة" · "سنتان" · "٦ سنوات" · "١١ سنة"
+    ///
+    /// The 11–99 band matters here: the app's audience is 6–11, so an
+    /// eleven-year-old was being shown "11 سنوات".
+    var arabicYears: String {
+        arabicCounted(
+            singular: "سنة", dual: "سنتان", plural: "سنوات", accusative: "سنة"
+        )
+    }
+
+    /// The streak phrase, with the adjective agreeing with the counted noun:
+    /// "يومان متتاليان", not "يومان متتالية".
+    ///
+    /// A one-day streak drops the adjective — nothing is consecutive yet.
+    var arabicConsecutiveDays: String {
+        let n = abs(self)
+        let lastTwo = n % 100
+        switch n {
+        case 1:
+            return "يوم واحد"
+        case 2:
+            return "يومان متتاليان"
+        default:
+            if (11...99).contains(lastTwo) {
+                return "\(arabicCount) يومًا متتاليًا"
+            }
+            return "\(arabicCount) أيام متتالية"
+        }
+    }
 }
 
 extension Double {
