@@ -144,26 +144,39 @@ These were each found the hard way. Do not change them without reading why.
 
 ## WHAT IS HAPPENING RIGHT NOW
 
-I was mid-walkthrough of the running app on the simulator when the session
-ended. The app was launched and I had reached the login screen.
+`feature/deployment` is **merged into `develop`** (`fa93648`). Nothing is pushed
+to `origin`; `main` is still back at Phase 0, awaiting a release merge.
 
-**One bug found and not yet fixed:**
+The demo-credentials bug described in earlier versions of this file **was fixed**
+in `90ca83f` — that commit landed after this document was first written, so the
+document was stale on arrival. `DemoCredentialsHint` now renders only when
+`AppConfig.usesMockBackend` is true, and carries a warning that mock auth and the
+real backend do not compose.
 
-`LoginView`'s `DemoCredentialsHint` shows `sara@anees.app / anees1234` in DEBUG
-builds. Those are `MockAuthService`'s credentials, but the app defaults to
-**real Supabase** — so the hint offers an account that does not exist and
-sign-in fails with "invalid credentials". Misleading during exactly the demo it
-was meant to help.
-
-**Fix:** show the hint only when `AppConfig.usesMockBackend` is true.
-
-To continue the walkthrough with the mock backend:
+To run the walkthrough against the mock backend:
 
 ```bash
-xcrun simctl launch --terminate-running-process \
+SIMCTL_CHILD_ANEES_USE_MOCK=1 xcrun simctl launch \
   84049BAB-F4BF-40F1-9166-744BFD41E264 com.anees.app
-# set ANEES_USE_MOCK=1 in the scheme, or launch with it in the environment
 ```
+
+### The mock backend cannot show you the whole app
+
+`MockAuthService` mocks *auth only*. There is no mock `AneesAPI`. Any screen that
+calls the API — مكتبتي, إنجازاتي, لوحة الأهل, and all six activities — gets a 401
+on the mock token and the app signs out to the login screen. Observed, not
+theorised: tapping مكتبتي in mock mode returns you to login.
+
+**So the remaining unseen screens can only be reached by signing in with a real
+Supabase account.** Screens confirmed rendering so far: splash, onboarding,
+login, child selection, create-child-profile, and home.
+
+### `simctl uninstall` does not clear the Keychain
+
+The session survives a reinstall, so the app resumes signed in and skips
+onboarding entirely — `AppSession.restore()` short-circuits on a stored session
+before it ever consults `hasSeenOnboarding`. To actually reach onboarding you
+must clear the stored session, not just reinstall.
 
 ---
 
@@ -188,21 +201,21 @@ app on a device for seven days but cannot sign a build TestFlight accepts.
 
 ---
 
-## OPEN QUESTIONS THE USER HAS NEVER ANSWERED
+## THE THREE OPEN QUESTIONS — ANSWERED 2026-08-25
 
-Ask before assuming.
+All three were put to the user and all three resolved to **no code change**.
+Do not re-ask them.
 
-1. **Home screen: 4 tiles or 6?** The approved mockup shows four activity tiles
-   plus صديقي الصوتي. The spec's Phase 14 lists six. **Six are built**, following
-   the spec. `LearningModule.available` is a one-line change if the mockup is
-   the newer decision.
-2. **Pronunciation reference audio.** The notebook cuts 28 clips from a Noorani
-   Qaida recitation on YouTube. Redistributing that inside an App Store app is a
-   licensing question only the team can answer.
-   `scripts/build-pronunciation-references.py` refuses to run without
-   `--i-have-cleared-the-licensing`. The app currently uses on-device `ar-SA`
-   speech, which needs no assets and no permission.
-3. **The app icon is a placeholder** drawn from the design tokens. Replace it:
+1. **Home screen: 4 tiles or 6?** → **Six.** The spec's Phase 14 wins over the
+   older mockup. This is what was already built; `LearningModule.available` stays
+   as it is. Verified rendering on the simulator: six tiles plus صديقي الصوتي
+   greyed out with a `قريبًا` badge.
+2. **Pronunciation reference audio** → **keep on-device `ar-SA` speech.** The
+   Noorani Qaida clips are not being licensed, so
+   `scripts/build-pronunciation-references.py` should stay unused and its
+   `--i-have-cleared-the-licensing` guard stays in place.
+3. **App icon** → **the placeholder stays for now.** Revisit only when an actual
+   submission is being prepared:
    `backend/.venv/bin/python scripts/make-app-icon.py path/to/logo-1024.png`
 
 ---
@@ -245,6 +258,26 @@ The scripts now resolve the Command Line Tools SDK and compiler themselves, but
 ```bash
 export DEVELOPER_DIR=/Library/Developer/CommandLineTools
 ```
+
+**The hazard cuts both ways, and the earlier version of this file only
+documented one direction.** That same export *breaks* every simulator and build
+tool, because `simctl` and `xcodebuild` ship only with full Xcode:
+
+```
+xcrun: error: unable to find utility "simctl", not a developer tool or in PATH
+```
+
+So use the right one per task, rather than exporting one globally:
+
+| Task | `DEVELOPER_DIR` |
+|---|---|
+| `git`, `./scripts/verify-all.sh` | `/Library/Developer/CommandLineTools` |
+| `simctl`, `xcodebuild`, `./scripts/build-ios.sh` | `/Applications/Xcode.app/Contents/Developer` |
+
+Also: the simulator control tooling reports `Input send … timed out; the
+simulator likely rebooted` for a gesture that simply timed out. The device is
+usually still booted — check with `simctl list devices booted` and retry the
+gesture before re-booting anything.
 
 Other environment notes:
 
