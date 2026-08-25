@@ -28,8 +28,14 @@ struct HomeView: View {
         .task {
             await session.refreshActiveChild()
         }
-        .sheet(item: $openModule) { module in
-            ModulePlaceholderView(module: module)
+        .sheet(item: $openModule, onDismiss: {
+            // Activities change streaks, points, and level progress. Refresh on
+            // the way out so the home screen is not stale the moment a child
+            // finishes something.
+            Task { await session.refreshActiveChild() }
+        }) { module in
+            ActivityDestination(module: module, api: session.api, childId: child.id)
+                .environmentObject(session)
         }
     }
 
@@ -139,45 +145,6 @@ struct HomeView: View {
         ]
         let day = AppLocale.calendar.ordinality(of: .day, in: .era, for: .now) ?? 0
         return tips[day % tips.count]
-    }
-}
-
-/// Placeholder shown when an activity card is tapped.
-///
-/// Each module's backend is implemented and its API client method exists; the
-/// screens land in their own phases. Naming the module and its state is more
-/// useful during a phase-by-phase build than a blank sheet.
-private struct ModulePlaceholderView: View {
-    @Environment(\.dismiss) private var dismiss
-    let module: LearningModule
-
-    var body: some View {
-        VStack(spacing: AppSpacing.lg) {
-            SheetHeader(title: module.title, subtitle: module.subtitle) { dismiss() }
-
-            Spacer()
-
-            Image(systemName: module.icon)
-                .font(.system(size: 56))
-                .foregroundStyle(module.accent)
-
-            VStack(spacing: AppSpacing.sm) {
-                Text("الخادم جاهز لهذا النشاط")
-                    .font(AppTypography.headline)
-                    .foregroundStyle(AppColors.ink)
-                Text("شاشة النشاط قيد التطوير")
-                    .font(AppTypography.callout)
-                    .foregroundStyle(AppColors.inkSoft)
-            }
-
-            Spacer()
-
-            Button("رجوع") { dismiss() }
-                .buttonStyle(.appTertiary)
-        }
-        .padding(AppSpacing.screenMargin)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(AppColors.background)
     }
 }
 

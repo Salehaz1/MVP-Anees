@@ -1,0 +1,239 @@
+import SwiftUI
+
+/// ✍️ مصحح الكتابة — the child writes a sentence and gets it corrected.
+@MainActor
+final class WritingViewModel: ActivityViewModel {
+    @Published var text = ""
+    @Published private(set) var state: ActivityState<WritingCheck> = .idle
+
+    private let api: AneesAPI
+    private let childId: String
+
+    init(api: AneesAPI, childId: String) {
+        self.api = api
+        self.childId = childId
+    }
+
+    /// The corrector's own limit, mirrored so the child is stopped by a counter
+    /// rather than by a 422 after they finish typing.
+    static let maxCharacters = 2000
+
+    var canSubmit: Bool {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return !trimmed.isEmpty
+            && trimmed.count <= Self.maxCharacters
+            && !state.isLoading
+    }
+
+    func check() async {
+        guard canSubmit else { return }
+        state = .loading
+
+        let result = await attempt {
+            try await api.checkWriting(childId: childId, text: text)
+        }
+        switch result {
+        case .success(let check): state = .loaded(check)
+        case .failure(let failure): state = .failed(failure)
+        }
+    }
+
+    /// Clears the result but keeps the text, so a child who wants to fix a word
+    /// and re-check does not retype the sentence.
+    func editAgain() {
+        state = .idle
+    }
+
+    func startOver() {
+        text = ""
+        state = .idle
+    }
+}
+
+struct WritingView: View {
+    @StateObject private var model: WritingViewModel
+    @FocusState private var isWriting: Bool
+
+    init(api: AneesAPI, childId: String) {
+        _model = StateObject(wrappedValue: WritingViewModel(api: api, childId: childId))
+    }
+
+    var body: some View {
+        ActivityScaffold(module: .writing, subtitle: "اكتب جملة وسنساعدك على تحسينها") {
+            VStack(alignment: .leading, spacing: AppSpacing.lg) {
+                switch model.state {
+                case .idle:
+                    editor
+                case .loading:
+                    ActivityLoading(message: "نراجع جملتك…")
+                case .loaded(let check):
+                    result(check)
+                case .failed(let failure):
+                    editor
+                    ActivityError(failure: failure) {
+                        Task { await model.check() }
+                    }
+                }
+            }
+            .padding(.top, AppSpacing.sm)
+        }
+        .onAppear { isWriting = true }
+    }
+
+    // MARK: - Writing
+
+    private var editor: some View {
+        VStack(alignment: .leading, spacing: AppSpacing.md) {
+            ZStack(alignment: .topLeading) {
+                if model.text.isEmpty {
+                    Text("اكتب جملتك هنا…")
+                        .font(AppTypography.body)
+                        .foregroundStyle(AppColors.inkFaint)
+                        .padding(.horizontal, AppSpacing.md)
+                        .padding(.vertical, AppSpacing.md + 2)
+                        .allowsHitTesting(false)
+                }
+
+                TextEditor(text: $model.text)
+                    .font(AppTypography.body)
+                    .foregroundStyle(AppColors.ink)
+                    .lineSpacing(AppTypography.lineSpacing)
+                    .focused($isWriting)
+                    .scrollContentBackground(.hidden)
+                    .padding(AppSpacing.sm)
+                    .frame(minHeight: 160)
+            }
+            .background(
+                RoundedRectangle(cornerRadius: AppCornerRadius.button, style: .continuous)
+                    .fill(AppColors.surface)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: AppCornerRadius.button, style: .continuous)
+                    .strokeBorder(AppColors.border, lineWidth: 1.5)
+            )
+
+            HStack {
+                // Only shown once it matters. A counter present from the first
+                // character reads as a limit to worry about rather than help.
+                if model.text.count > WritingViewModel.maxCharacters - 200 {
+                    Text("\(model.text.count.arabicCount) / \(WritingViewModel.maxCharacters.arabicCount)")
+                        .font(AppTypography.caption)
+                        .foregroundStyle(
+                            model.text.count > WritingViewModel.maxCharacters
+                                ? AppColors.error : AppColors.inkSoft
+                        )
+                }
+                Spacer()
+            }
+
+            Button {
+                isWriting = false
+                Task { await model.check() }
+            } label: {
+                SubmitLabel(title: "صحّح جملتي", isLoading: model.state.isLoading)
+            }
+            .buttonStyle(.appPrimary(isEnabled: model.canSubmit))
+            .disabled(!model.canSubmit)
+        }
+    }
+
+    // MARK: - Result
+
+    private func result(_ check: WritingCheck) -> some View {
+        VStack(alignment: .leading, spacing: AppSpacing.lg) {
+            HStack(alignment: .top, spacing: AppSpacing.lg) {
+                ScoreBadge(score: check.score)
+
+                Text(check.feedback)
+                    .font(AppTypography.body)
+                    .foregroundStyle(AppColors.ink)
+                    .arabicText()
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+
+            if check.errors.isEmpty {
+                // A clean sentence is the whole goal. Say so plainly rather
+                // than showing an empty corrections list.
+                ActivityEmpty(
+                    symbol: "🎉",
+                    title: "جملتك صحيحة بالكامل",
+                    message: "أحسنت! جرّب جملة أطول قليلًا في المرة القادمة"
+                )
+            } else {
+                corrections(check)
+            }
+
+            HStack(spacing: AppSpacing.md) {
+                Button("عدّل الجملة") { model.editAgain() }
+                    .buttonStyle(.appTertiary)
+                Button("جملة جديدة") { model.startOver() }
+                    .buttonStyle(.appPrimary)
+            }
+        }
+    }
+
+    private func corrections(_ check: WritingCheck) -> some View {
+        VStack(alignment: .leading, spacing: AppSpacing.md) {
+            SectionHeader(title: "الجملة بعد التصحيح")
+
+            Text(check.correctedText)
+                .font(AppTypography.readingBody)
+                .foregroundStyle(AppColors.ink)
+                .arabicReadingText()
+                .padding(AppSpacing.md)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(
+                    RoundedRectangle(cornerRadius: AppCornerRadius.lg, style: .continuous)
+                        .fill(AppColors.successSoft)
+                )
+
+            SectionHeader(title: "ما الذي تغيّر؟")
+
+            ForEach(check.errors) { error in
+                CorrectionRow(error: error)
+            }
+        }
+    }
+}
+
+/// One correction: the word as written, the word as it should be, and why.
+///
+/// The explanation is the part that teaches. Showing only the replacement would
+/// let a child copy the fix without learning the rule.
+private struct CorrectionRow: View {
+    let error: WritingError
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: AppSpacing.sm) {
+            HStack(spacing: AppSpacing.sm) {
+                Text(error.word)
+                    .font(AppTypography.bodyEmphasis)
+                    .strikethrough()
+                    .foregroundStyle(AppColors.inkFaint)
+
+                Image(systemName: AppIcons.next)
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundStyle(AppColors.inkFaint)
+
+                Text(error.correction)
+                    .font(AppTypography.bodyEmphasis)
+                    .foregroundStyle(AppColors.success)
+
+                Spacer(minLength: 0)
+            }
+
+            if !error.explanation.isEmpty {
+                Text(error.explanation)
+                    .font(AppTypography.callout)
+                    .foregroundStyle(AppColors.inkSoft)
+                    .arabicText()
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .appCard(padding: AppSpacing.md)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(Text(
+            "\(error.word) تصحيحها \(error.correction). \(error.explanation)"
+        ))
+    }
+}

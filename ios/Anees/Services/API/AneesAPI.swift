@@ -17,14 +17,24 @@ actor AneesAPI {
     let session: URLSession
     let tokenProvider: @Sendable () async -> String?
 
+    /// Called when the backend rejects the token.
+    ///
+    /// Handled here rather than in each screen because *every* request goes
+    /// through this actor. Six screens each remembering to sign out on a 401
+    /// is six chances to forget, and the one that forgets leaves a child
+    /// tapping a retry button that can never succeed.
+    let onUnauthorized: @Sendable () async -> Void
+
     init(
         baseURL: URL = AppConfig.apiBaseURL,
         session: URLSession = .shared,
-        tokenProvider: @escaping @Sendable () async -> String?
+        tokenProvider: @escaping @Sendable () async -> String?,
+        onUnauthorized: @escaping @Sendable () async -> Void = {}
     ) {
         self.baseURL = baseURL
         self.session = session
         self.tokenProvider = tokenProvider
+        self.onUnauthorized = onUnauthorized
     }
 
     // MARK: - Health

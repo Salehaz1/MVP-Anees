@@ -647,6 +647,214 @@ if let target = await libraryModel.stories.first(where: { $0.id == "a" }) {
 let favouriteAfter = await libraryModel.stories.first(where: { $0.id == "a" })?.isFavorite ?? false
 expectEqual("state restored", favouriteAfter, favouriteBefore)
 
+
+// ─────────────────────────────────────────────────────────────
+// The six activity screens. Each view model is driven through the real
+// AneesAPI over intercepted HTTP, so request shape, decoding, and error
+// mapping run for real.
+
+section("Activity failures · carry the right decision")
+let retryable = ActivityFailure(APIError.server(status: 503, code: nil, message: "الخدمة غير متاحة"))
+expect("retryable is retryable", retryable.canRetry)
+expect("retryable is not a sign-out", !retryable.requiresSignIn)
+
+let deadSession = ActivityFailure(APIError.server(status: 401, code: nil, message: "انتهت الجلسة"))
+expect("401 requires sign-in", deadSession.requiresSignIn)
+// Offering "try again" on a dead session teaches a child the button does
+// nothing, because it can never succeed.
+expect("401 offers no retry", !deadSession.canRetry)
+
+let rejected = ActivityFailure(APIError.server(status: 422, code: "invalid_input", message: "النص طويل"))
+expect("422 offers no retry", !rejected.canRetry)
+expectEqual("server message kept", rejected.message, "النص طويل")
+
+section("401 · signs out once, centrally")
+var signOutCount = 0
+let expiringConfig = URLSessionConfiguration.ephemeral
+expiringConfig.protocolClasses = [StubProtocol.self]
+let expiringAPI = AneesAPI(
+    baseURL: URL(string: "https://api.test")!,
+    session: URLSession(configuration: expiringConfig),
+    tokenProvider: { "stale" },
+    onUnauthorized: { signOutCount += 1 }
+)
+StubProtocol.handler = { _ in (401, Data(#"{"code":"unauthenticated","message":"انتهت الجلسة"}"#.utf8)) }
+_ = try? await expiringAPI.storyTopics()
+expectEqual("sign-out invoked", signOutCount, 1)
+
+StubProtocol.handler = { _ in (200, Data("[]".utf8)) }
+_ = try? await expiringAPI.storyTopics()
+expectEqual("not invoked on success", signOutCount, 1)
+
+// ─────────────────────────────────────────────────────────────
+section("مصحح الكتابة · corrections are surfaced")
+let writing = await WritingViewModel(api: stubbedAPI(), childId: "c1")
+await MainActor.run { writing.text = "ذهب محمد الى المدرسه" }
+StubProtocol.handler = { _ in
+    (200, Data(#"{"original_text":"ذهب محمد الى المدرسه","corrected_text":"ذهب محمد إلى المدرسة","errors":[{"word":"الى","correction":"إلى","explanation":"همزة"},{"word":"المدرسه","correction":"المدرسة","explanation":"تاء"}],"score":50,"feedback":"قريب"}"#.utf8))
+}
+await writing.check()
+expectEqual("errors decoded", await writing.state.value?.errors.count ?? 0, 2)
+expectEqual("corrected text", await writing.state.value?.correctedText ?? "", "ذهب محمد إلى المدرسة")
+
+section("مصحح الكتابة · empty input is not submitted")
+let emptyWriting = await WritingViewModel(api: stubbedAPI(), childId: "c1")
+await MainActor.run { emptyWriting.text = "   " }
+expect("cannot submit whitespace", !(await emptyWriting.canSubmit))
+
+section("مصحح الكتابة · over-long input is blocked before the request")
+let longWriting = await WritingViewModel(api: stubbedAPI(), childId: "c1")
+await MainActor.run { longWriting.text = String(repeating: "ا", count: 2001) }
+// Stopped by the counter rather than by a 422 after the child finishes typing.
+expect("cannot submit over the limit", !(await longWriting.canSubmit))
+
+section("مصحح الكتابة · editing again keeps the text")
+await MainActor.run { writing.editAgain() }
+expect("text retained", !(await writing.text.isEmpty))
+await MainActor.run { writing.startOver() }
+expect("start over clears", (await writing.text).isEmpty)
+
+// ─────────────────────────────────────────────────────────────
+section("اصنع قصتك · allowlists come from the server")
+let storyModel = await StoryCreateViewModel(api: stubbedAPI(), childId: "c1")
+StubProtocol.handler = { request in
+    let path = request.url?.path ?? ""
+    if path.hasSuffix("topics") { return (200, Data(#"["الصدق","التعاون"]"#.utf8)) }
+    if path.hasSuffix("characters") { return (200, Data(#"["أرنب","أسد"]"#.utf8)) }
+    return (200, Data("[]".utf8))
+}
+await storyModel.loadOptions()
+expectEqual("topics loaded", await storyModel.topics.count, 2)
+expectEqual("characters loaded", await storyModel.characters.count, 2)
+expect("cannot create without both", !(await storyModel.canCreate))
+
+await MainActor.run { storyModel.topic = "الصدق"; storyModel.character = "أرنب" }
+expect("can create once chosen", await storyModel.canCreate)
+
+StubProtocol.handler = { _ in
+    (200, Data(#"{"id":"s1","title":"الأرنب الصادق","content":"نص القصة","topic":"الصدق","character":"أرنب","level":"beginner","vocabulary":[],"is_favorite":false,"created_at":null}"#.utf8))
+}
+await storyModel.create()
+expectEqual("story created", await storyModel.story.value?.title ?? "", "الأرنب الصادق")
+
+// ─────────────────────────────────────────────────────────────
+section("لعبة الكلمات · a round is driven by the server")
+let game = await GameViewModel(api: stubbedAPI(), childId: "c1")
+StubProtocol.handler = { _ in
+    (200, Data(#"{"session_id":"g1","questions":[{"id":"q1","question":"س١؟","options":["أ","ب","ج","د"]},{"id":"q2","question":"س٢؟","options":["أ","ب","ج","د"]}]}"#.utf8))
+}
+await game.start()
+expectEqual("questions loaded", await game.questions.count, 2)
+expectEqual("starts at the first", await game.index, 0)
+
+section("لعبة الكلمات · correctness comes from the server, never the client")
+StubProtocol.handler = { _ in
+    (200, Data(#"{"is_correct":false,"correct_answer":"ج","explanation":"","points_awarded":0}"#.utf8))
+}
+await game.answer("أ")
+expectEqual("verdict from server", await game.lastAnswer?.isCorrect ?? true, false)
+expectEqual("key from server", await game.lastAnswer?.correctAnswer ?? "", "ج")
+
+section("لعبة الكلمات · the summary is the server's, not a local tally")
+await game.advance()
+expectEqual("advanced", await game.index, 1)
+StubProtocol.handler = { request in
+    if request.url?.path.hasSuffix("complete") == true {
+        return (200, Data(#"{"session_id":"g1","questions_total":2,"questions_correct":2,"score":20,"accuracy":100,"feedback":"رائع","achievements_unlocked":["game_master"]}"#.utf8))
+    }
+    return (200, Data(#"{"is_correct":true,"correct_answer":"أ","explanation":"","points_awarded":10}"#.utf8))
+}
+await game.answer("أ")
+await game.advance()
+// The child answered one of two correctly, but the server reports 2/2. The
+// screen shows the server's number — a client that scored itself would be
+// trivially editable.
+expectEqual("server total wins", await game.summary?.questionsCorrect ?? 0, 2)
+expectEqual("unlocked surfaced", await game.summary?.achievementsUnlocked.count ?? 0, 1)
+
+// ─────────────────────────────────────────────────────────────
+section("رفيق القراءة · passage then questions then grading")
+let reading = await ReadingViewModel(api: stubbedAPI(), childId: "c1")
+StubProtocol.handler = { _ in
+    (200, Data(#"{"story_id":"s1","title":"القصة","content":"نص طويل","vocabulary":[{"word":"و","meaning":"م"}],"level":"beginner"}"#.utf8))
+}
+await reading.loadPassage()
+expectEqual("passage loaded", await reading.passage.value?.storyId ?? "", "s1")
+
+StubProtocol.handler = { _ in
+    (200, Data(#"{"story_id":"s1","questions":[{"id":"q1","question":"س؟","options":["أ","ب","ج","د"]}]}"#.utf8))
+}
+await reading.beginQuestions()
+expectEqual("questions loaded", await reading.items.count, 1)
+expect("cannot advance unanswered", !(await reading.answeredCurrent))
+
+await MainActor.run { reading.choose("أ") }
+expect("can advance once answered", await reading.answeredCurrent)
+
+StubProtocol.handler = { _ in
+    (200, Data(#"{"score":100,"questions_total":1,"questions_correct":1,"feedback":"ممتاز","review":[{"question_id":"q1","question":"س؟","selected":"أ","correct_answer":"أ","is_correct":true}]}"#.utf8))
+}
+await reading.advance()
+expectEqual("graded by the server", await reading.result.value?.score ?? 0, 100)
+// The key appears only in the review, after committing.
+expectEqual("review reveals the key", await reading.result.value?.review.first?.correctAnswer ?? "", "أ")
+
+// ─────────────────────────────────────────────────────────────
+section("محسن النطق · letters, reference, and scoring")
+let pronunciationModel = await PronunciationViewModel(api: stubbedAPI(), childId: "c1")
+StubProtocol.handler = { _ in (200, Data(#"["ا","ب","ت"]"#.utf8)) }
+await pronunciationModel.loadLetters()
+expectEqual("letters loaded", await pronunciationModel.letters.value?.count ?? 0, 3)
+
+StubProtocol.handler = { _ in
+    (200, Data(#"{"letter":"ب","source":"device_tts","audio_url":null,"speech_text":"بَ"}"#.utf8))
+}
+await pronunciationModel.select("ب")
+expect("uses device speech", await pronunciationModel.reference?.usesDeviceSpeech ?? false)
+// Vowelled, so the synthesiser says the sound rather than the alphabet name.
+expectEqual("vowelled speech text", await pronunciationModel.reference?.speechText ?? "", "بَ")
+
+StubProtocol.handler = { _ in
+    (200, Data(#"{"target_letter":"ب","predicted_letter":"ب","score":92,"is_correct":true,"message":"ممتاز","hint":"جرّب حرفًا جديدًا"}"#.utf8))
+}
+await pronunciationModel.evaluate(wav: Data([0x52, 0x49, 0x46, 0x46]))
+expectEqual("scored", await pronunciationModel.result.value?.score ?? 0, 92)
+
+section("محسن النطق · a failed reference does not block the exercise")
+let offlineReference = await PronunciationViewModel(api: stubbedAPI(), childId: "c1")
+StubProtocol.handler = { _ in (500, Data(#"{"code":"x","message":"تعذّر"}"#.utf8)) }
+await offlineReference.select("ب")
+expectEqual("letter still selected", await offlineReference.selectedLetter ?? "", "ب")
+expect("no reference, no failure state", await offlineReference.reference == nil)
+
+// ─────────────────────────────────────────────────────────────
+section("مقيم الخط · letters and grading")
+let handwriting = await HandwritingViewModel(api: stubbedAPI(), childId: "c1")
+StubProtocol.handler = { _ in (200, Data(#"["ا","ب","ت","ء"]"#.utf8)) }
+await handwriting.loadLetters()
+// 29 classes on the server, but the list is read from it rather than assumed.
+expectEqual("letters from the server", await handwriting.letters.value?.count ?? 0, 4)
+
+await MainActor.run { handwriting.select("ب") }
+StubProtocol.handler = { _ in
+    (200, Data(#"{"target_letter":"ب","predicted_letter":"ب","score":88,"grade":"excellent","message":"أحسنت","hint":"اكتبه ثلاث مرات","alternatives":["ب","ت"]}"#.utf8))
+}
+await handwriting.evaluate(jpeg: Data([0xFF, 0xD8, 0xFF]))
+expectEqual("graded", await handwriting.result.value?.score ?? 0, 88)
+expectEqual("grade band", await handwriting.result.value?.grade ?? "", "excellent")
+
+section("مقيم الخط · an unusable photo surfaces the server's guidance")
+StubProtocol.handler = { _ in
+    (422, Data(#"{"code":"unusable_image","message":"لم نجد كتابة في الصورة. صوّر الحرف على ورقة بيضاء"}"#.utf8))
+}
+await handwriting.evaluate(jpeg: Data([0xFF, 0xD8, 0xFF]))
+expectEqual(
+    "guidance shown",
+    await handwriting.result.failure?.message ?? "",
+    "لم نجد كتابة في الصورة. صوّر الحرف على ورقة بيضاء"
+)
+expect("not retryable — a new photo is needed", !(await handwriting.result.failure?.canRetry ?? true))
+
 // ─────────────────────────────────────────────────────────────
 print("\n\(checks) checks")
 if failures == 0 {
