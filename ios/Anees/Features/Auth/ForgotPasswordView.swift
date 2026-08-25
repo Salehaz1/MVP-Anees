@@ -29,6 +29,7 @@ struct ForgotPasswordView: View {
                         placeholder: "البريد الإلكتروني",
                         icon: "envelope",
                         text: $model.email,
+                        kind: .email,
                         errorMessage: model.error(for: "email")
                     )
 

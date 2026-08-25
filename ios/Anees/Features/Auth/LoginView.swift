@@ -20,6 +20,7 @@ struct LoginView: View {
                         placeholder: "البريد الإلكتروني",
                         icon: "envelope",
                         text: $model.email,
+                        kind: .email,
                         errorMessage: model.error(for: "email")
                     )
 
@@ -28,6 +29,7 @@ struct LoginView: View {
                         icon: AppIcons.lock,
                         text: $model.password,
                         isSecure: true,
+                        kind: .password,
                         errorMessage: model.error(for: "password")
                     )
 

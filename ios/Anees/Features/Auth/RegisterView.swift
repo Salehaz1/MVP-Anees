@@ -48,12 +48,14 @@ struct RegisterView: View {
                         placeholder: "الاسم الكامل",
                         icon: "person",
                         text: $model.name,
+                        kind: .personName,
                         errorMessage: model.error(for: "name")
                     )
                     AppTextField(
                         placeholder: "البريد الإلكتروني",
                         icon: "envelope",
                         text: $model.email,
+                        kind: .email,
                         errorMessage: model.error(for: "email")
                     )
                     AppTextField(
@@ -61,6 +63,7 @@ struct RegisterView: View {
                         icon: AppIcons.lock,
                         text: $model.password,
                         isSecure: true,
+                        kind: .newPassword,
                         errorMessage: model.error(for: "password")
                     )
                     AppTextField(
@@ -68,6 +71,7 @@ struct RegisterView: View {
                         icon: AppIcons.lock,
                         text: $model.confirmation,
                         isSecure: true,
+                        kind: .newPassword,
                         errorMessage: model.error(for: "confirmation")
                     )
                 }

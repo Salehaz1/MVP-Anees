@@ -38,7 +38,25 @@ struct AppTextField: View {
     let icon: String
     @Binding var text: String
     var isSecure: Bool = false
+    var kind: Kind = .plain
     var errorMessage: String?
+
+    /// What the field collects, which decides its keyboard and autofill.
+    ///
+    /// This is not cosmetic. An unconfigured `TextField` capitalises the first
+    /// letter, so typing the demo address produced "Sara@anees.app" — wrong on
+    /// any backend that compares case-sensitively, and wrong-looking on every
+    /// one. Autocorrect also underlines addresses as misspellings and can
+    /// rewrite them outright.
+    enum Kind {
+        case plain
+        case email
+        case password
+        /// Registration and reset, where iOS offers a generated strong password
+        /// rather than filling the existing one.
+        case newPassword
+        case personName
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: AppSpacing.xs) {
@@ -58,6 +76,7 @@ struct AppTextField: View {
                 .font(AppTypography.body)
                 .foregroundStyle(AppColors.ink)
                 .textFieldStyle(.plain)
+                .inputBehaviour(kind)
             }
             .padding(.horizontal, AppSpacing.md)
             // Grows with Dynamic Type rather than clipping the field's text.
@@ -81,6 +100,42 @@ struct AppTextField: View {
                     .foregroundStyle(AppColors.error)
             }
         }
+    }
+}
+
+private extension View {
+    /// Keyboard, capitalisation, and autofill for a field's content type.
+    ///
+    /// `#if os(iOS)` because `scripts/typecheck-ios.sh` compiles against the
+    /// macOS SDK, where none of these modifiers exist — see the same guard on
+    /// `pagedStyle()` in OnboardingView.
+    @ViewBuilder
+    func inputBehaviour(_ kind: AppTextField.Kind) -> some View {
+        #if os(iOS)
+        switch kind {
+        case .plain:
+            self
+        case .email:
+            self.textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .keyboardType(.emailAddress)
+                .textContentType(.emailAddress)
+        case .password:
+            self.textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .textContentType(.password)
+        case .newPassword:
+            self.textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .textContentType(.newPassword)
+        case .personName:
+            self.textInputAutocapitalization(.words)
+                .autocorrectionDisabled()
+                .textContentType(.name)
+        }
+        #else
+        self
+        #endif
     }
 }
 
