@@ -103,26 +103,44 @@ struct LoginView: View {
     }
 }
 
-/// Development affordance: the seeded mock account, so the app is usable on first
-/// launch without guessing. Compiled out of release builds.
+/// Development affordance: the seeded mock account.
+///
+/// Shown **only when the app is actually running on `MockAuthService`**. It used
+/// to appear in every DEBUG build, including ones pointed at real Supabase —
+/// where that account does not exist, so following the hint produced "البريد
+/// الإلكتروني أو كلمة المرور غير صحيحة" during exactly the demo it was meant to
+/// help with.
+///
+/// The banner beside it exists because mock auth and the real backend do not
+/// compose: `MockAuthService` issues its own tokens, and the API rejects them
+/// with 401. Signing in works and then every AI feature fails, which reads as a
+/// broken app rather than a deliberate offline mode.
 private struct DemoCredentialsHint: View {
     var body: some View {
         #if DEBUG
-        VStack(alignment: .leading, spacing: AppSpacing.xs) {
-            Text("حساب تجريبي")
-                .font(AppTypography.caption)
-                .foregroundStyle(AppColors.inkSoft)
-            Text(MockAuthService.demoEmail.forcedLTR)
-                .font(AppTypography.caption)
-            Text(MockAuthService.demoPassword.forcedLTR)
-                .font(AppTypography.caption)
+        if AppConfig.usesMockBackend {
+            VStack(alignment: .leading, spacing: AppSpacing.sm) {
+                VStack(alignment: .leading, spacing: AppSpacing.xs) {
+                    Text("حساب تجريبي")
+                        .font(AppTypography.caption)
+                        .foregroundStyle(AppColors.inkSoft)
+                    Text(MockAuthService.demoEmail.forcedLTR)
+                        .font(AppTypography.caption)
+                    Text(MockAuthService.demoPassword.forcedLTR)
+                        .font(AppTypography.caption)
+                }
+
+                Text("وضع تجريبي: الأنشطة التي تحتاج الخادم لن تعمل")
+                    .font(AppTypography.caption)
+                    .foregroundStyle(AppColors.warning)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(AppSpacing.sm)
+            .background(
+                RoundedRectangle(cornerRadius: AppCornerRadius.md, style: .continuous)
+                    .fill(AppColors.backgroundAlt)
+            )
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(AppSpacing.sm)
-        .background(
-            RoundedRectangle(cornerRadius: AppCornerRadius.md, style: .continuous)
-                .fill(AppColors.backgroundAlt)
-        )
         #endif
     }
 }
