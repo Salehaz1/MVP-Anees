@@ -60,7 +60,9 @@ struct AppTextField: View {
                 .textFieldStyle(.plain)
             }
             .padding(.horizontal, AppSpacing.md)
-            .frame(height: AppSpacing.minTouchTarget)
+            // Grows with Dynamic Type rather than clipping the field's text.
+            .frame(minHeight: AppSpacing.minTouchTarget)
+            .padding(.vertical, AppSpacing.xs)
             .background(
                 RoundedRectangle(cornerRadius: AppCornerRadius.button, style: .continuous)
                     .fill(AppColors.surface)
@@ -157,6 +159,7 @@ struct AnswerOption: View {
                 .foregroundStyle(foreground)
                 .frame(maxWidth: .infinity)
                 .frame(minHeight: AppSpacing.minTouchTarget)
+                .padding(.vertical, AppSpacing.xs)
                 .background(
                     RoundedRectangle(cornerRadius: AppCornerRadius.button, style: .continuous)
                         .fill(background)

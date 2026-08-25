@@ -6,13 +6,14 @@ import SwiftUI
 /// rather than only naming it — a parent choosing for a 7-year-old needs to know
 /// what "متوسط" means in practice. The age hint is guidance, not a constraint.
 struct LevelPicker: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Binding var selection: LearningLevel
 
     var body: some View {
         VStack(spacing: AppSpacing.md) {
             ForEach(LearningLevel.allCases) { level in
                 Button {
-                    withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
+                    withAnimation(reduceMotion ? nil : AppMotion.settle) {
                         selection = level
                     }
                 } label: {
@@ -31,7 +32,7 @@ private struct LevelRow: View {
     var body: some View {
         HStack(spacing: AppSpacing.md) {
             Image(systemName: level.icon)
-                .font(.system(size: 22, weight: .semibold))
+                .font(AppTypography.icon(.control))
                 .foregroundStyle(level.accent)
                 .frame(width: 48, height: 48)
                 .background(Circle().fill(level.accent.opacity(0.15)))
@@ -52,7 +53,7 @@ private struct LevelRow: View {
             Spacer(minLength: 0)
 
             Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                .font(.system(size: 22))
+                .font(AppTypography.icon(.control, weight: .regular))
                 .foregroundStyle(isSelected ? AppColors.coral : AppColors.border)
         }
         .padding(AppSpacing.md)

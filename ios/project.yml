@@ -2,7 +2,11 @@ name: Anees
 options:
   bundleIdPrefix: com.anees
   deploymentTarget:
-    iOS: "16.0"
+    # iOS 17. AVAudioApplication.requestRecordPermission, which the
+    # pronunciation recorder uses, is 17+ — and the Observation framework and
+    # the modern scroll APIs are available from here without availability
+    # branching throughout the app.
+    iOS: "17.0"
 
 # Supabase host and publishable key come from Config/Secrets.xcconfig, which is
 # gitignored. Copy Config/Secrets.example.xcconfig to create it.

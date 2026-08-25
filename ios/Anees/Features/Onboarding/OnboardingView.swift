@@ -7,6 +7,7 @@ import SwiftUI
 /// abandon setup before a child ever sees the product.
 struct OnboardingView: View {
     @EnvironmentObject private var session: AppSession
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var page = 0
 
     private let pages = OnboardingPage.all
@@ -46,7 +47,7 @@ struct OnboardingView: View {
         if isLastPage {
             session.completeOnboarding()
         } else {
-            withAnimation(.easeInOut(duration: 0.25)) { page += 1 }
+            withAnimation(reduceMotion ? nil : AppMotion.transition) { page += 1 }
         }
     }
 }
@@ -88,7 +89,7 @@ private struct OnboardingPageView: View {
             Spacer()
 
             Text(page.symbol)
-                .font(.system(size: 88))
+                .font(AppTypography.emoji(.hero))
                 .frame(width: 180, height: 180)
                 .background(Circle().fill(page.tint))
 
@@ -145,7 +146,7 @@ private struct PageDots: View {
                 Capsule()
                     .fill(index == current ? AppColors.coral : AppColors.border)
                     .frame(width: index == current ? 22 : 8, height: 8)
-                    .animation(.spring(response: 0.35, dampingFraction: 0.7), value: current)
+                    .animation(AppMotion.settle, value: current)
             }
         }
         .accessibilityHidden(true)

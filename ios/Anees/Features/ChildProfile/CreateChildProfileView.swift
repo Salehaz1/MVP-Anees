@@ -4,6 +4,7 @@ import SwiftUI
 struct CreateChildProfileView: View {
     @EnvironmentObject private var session: AppSession
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @StateObject private var model: CreateChildProfileViewModel
 
     init(session: AppSession, isFirstChild: Bool) {
@@ -43,7 +44,7 @@ struct CreateChildProfileView: View {
                     if model.isLastStep {
                         await model.finish()
                     } else {
-                        withAnimation(.easeInOut(duration: 0.2)) { _ = model.advance() }
+                        withAnimation(reduceMotion ? nil : AppMotion.transition) { _ = model.advance() }
                     }
                 }
             } label: {
@@ -73,7 +74,7 @@ struct CreateChildProfileView: View {
         HStack {
             if model.step != .details {
                 Button {
-                    withAnimation(.easeInOut(duration: 0.2)) { model.goBack() }
+                    withAnimation(reduceMotion ? nil : AppMotion.transition) { model.goBack() }
                 } label: {
                     Image(systemName: AppIcons.back)
                 }
@@ -166,10 +167,17 @@ private struct AgeStepper: View {
     ) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.system(size: 16, weight: .bold))
+                .font(AppTypography.icon(.medium, weight: .bold))
                 .foregroundStyle(enabled ? AppColors.coral : AppColors.inkFaint)
+                // The visible circle stays 36pt so the stepper does not
+                // dominate the row, but the *tappable* area is padded out to
+                // the 44pt floor. A 36pt target is below Apple's minimum and
+                // well below the 56pt this project set for children, who have
+                // less precise aim than the guideline assumes.
                 .frame(width: 36, height: 36)
                 .background(Circle().fill(enabled ? AppColors.coralSoft : AppColors.backgroundAlt))
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .disabled(!enabled)

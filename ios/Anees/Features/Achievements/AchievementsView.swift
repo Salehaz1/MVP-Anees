@@ -54,11 +54,9 @@ struct AchievementsView: View {
         )
     }
 
-    private let columns = [
-        GridItem(.flexible(), spacing: AppSpacing.md),
-        GridItem(.flexible(), spacing: AppSpacing.md),
-        GridItem(.flexible(), spacing: AppSpacing.md),
-    ]
+    // Adaptive: the badge circle is 64pt and the title beneath it wraps to two
+    // lines, so a fixed three columns crowds on a small phone.
+    private let columns = [GridItem(.adaptive(minimum: 96), spacing: AppSpacing.md)]
 
     var body: some View {
         Group {
@@ -154,7 +152,7 @@ private struct AchievementBadge: View {
                     .frame(width: 64, height: 64)
 
                 Text(achievement.icon)
-                    .font(.system(size: 30))
+                    .font(AppTypography.emoji(.badge))
                     // Locked badges are dimmed rather than hidden or replaced
                     // with a padlock: the child should see *which* reward is
                     // waiting, not that something unnamed exists.
@@ -202,7 +200,7 @@ private struct NextUpCard: View {
         VStack(alignment: .leading, spacing: AppSpacing.sm) {
             HStack(spacing: AppSpacing.md) {
                 Text(achievement.icon)
-                    .font(.system(size: 30))
+                    .font(AppTypography.emoji(.badge))
                     .frame(width: 52, height: 52)
                     .background(Circle().fill(AppColors.surface))
 

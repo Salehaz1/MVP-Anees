@@ -65,9 +65,11 @@ struct HandwritingView: View {
         )
     }
 
-    private let columns = Array(
-        repeating: GridItem(.flexible(), spacing: AppSpacing.sm), count: 6
-    )
+    // Adaptive rather than a fixed six columns. On a 320pt-wide iPhone SE six
+    // fixed columns give roughly 40pt per cell — under the 44pt touch minimum,
+    // and well under what a child can reliably hit. This reflows to five there
+    // and keeps six on larger phones.
+    private let columns = [GridItem(.adaptive(minimum: 48), spacing: AppSpacing.sm)]
 
     var body: some View {
         ActivityScaffold(module: .handwriting, subtitle: "اكتب الحرف على ورقة وصوّره") {

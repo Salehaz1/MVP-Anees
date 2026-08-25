@@ -178,6 +178,8 @@ struct ActivityCard: View {
 struct TileButtonStyle: ButtonStyle {
     let fill: Color
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .padding(AppSpacing.md)
@@ -186,18 +188,20 @@ struct TileButtonStyle: ButtonStyle {
                     .fill(fill)
             )
             .scaleEffect(configuration.isPressed ? 0.97 : 1.0)
-            .animation(.spring(response: 0.3, dampingFraction: 0.7), value: configuration.isPressed)
+            .appAnimation(AppMotion.settle, value: configuration.isPressed, reduceMotion: reduceMotion)
             .contentShape(Rectangle())
     }
 }
 
 /// Press behaviour for white cards that lift off the page.
 struct CardButtonStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .appCard(padding: AppSpacing.md, shadow: configuration.isPressed ? .soft : .medium)
             .scaleEffect(configuration.isPressed ? 0.98 : 1.0)
-            .animation(.spring(response: 0.3, dampingFraction: 0.7), value: configuration.isPressed)
+            .appAnimation(AppMotion.settle, value: configuration.isPressed, reduceMotion: reduceMotion)
             .contentShape(Rectangle())
     }
 }

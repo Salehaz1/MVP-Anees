@@ -79,9 +79,11 @@ struct PronunciationView: View {
         )
     }
 
-    private let columns = Array(
-        repeating: GridItem(.flexible(), spacing: AppSpacing.sm), count: 6
-    )
+    // Adaptive rather than a fixed six columns. On a 320pt-wide iPhone SE six
+    // fixed columns give roughly 40pt per cell — under the 44pt touch minimum,
+    // and well under what a child can reliably hit. This reflows to five there
+    // and keeps six on larger phones.
+    private let columns = [GridItem(.adaptive(minimum: 48), spacing: AppSpacing.sm)]
 
     var body: some View {
         ActivityScaffold(module: .pronunciation, subtitle: "استمع، ثم انطق الحرف") {
@@ -303,6 +305,8 @@ struct PronunciationView: View {
 private struct LevelMeter: View {
     let level: Double
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     var body: some View {
         HStack(spacing: AppSpacing.xs) {
             ForEach(0..<12, id: \.self) { index in
@@ -316,7 +320,10 @@ private struct LevelMeter: View {
             }
         }
         .frame(height: 40)
-        .animation(.easeOut(duration: 0.08), value: level)
+        // Kept even under Reduce Motion, but instant: the meter's job is to
+        // show the microphone is hearing something, and a static bar would stop
+        // doing that job entirely rather than doing it more calmly.
+        .appAnimation(.easeOut(duration: 0.08), value: level, reduceMotion: reduceMotion)
         .accessibilityHidden(true)
     }
 }

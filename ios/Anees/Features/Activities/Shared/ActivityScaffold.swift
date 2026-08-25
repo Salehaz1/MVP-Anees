@@ -55,7 +55,7 @@ struct ActivityScaffold<Content: View>: View {
             Spacer(minLength: 0)
 
             Image(systemName: module.icon)
-                .font(.system(size: 22, weight: .semibold))
+                .font(AppTypography.icon(.control))
                 .foregroundStyle(module.accent)
                 .frame(width: 44, height: 44)
                 .background(Circle().fill(module.fill))
@@ -120,7 +120,7 @@ struct ActivityEmpty: View {
         VStack(spacing: AppSpacing.md) {
             Spacer(minLength: AppSpacing.xl)
 
-            Text(symbol).font(.system(size: 52))
+            Text(symbol).font(AppTypography.emoji(.illustration))
 
             Text(title)
                 .font(AppTypography.headline)
