@@ -34,3 +34,17 @@ sentence-transformers
 opencv-python
 tensorflow
 scikit-learn
+
+# The photo front end from the team's CV project (cvf/handwriting_cv.py).
+# Without these it cannot import, and مقيم الخط falls back to the evaluator's
+# own preprocessing — which has no page detection, perspective warp or
+# ruled-line removal, so photographs of a page do badly. The fallback is
+# deliberate and logged, but it should be the exception, not what a fresh
+# install gets by default.
+#
+# `tensorflow` above is unrelated to it: handwriting_cv's own CNN needs TF and
+# has no trained weights, and this interpreter is 3.14 where TF does not
+# install. Only its classical half is used, which is OpenCV and NumPy.
+scikit-image
+arabic-reshaper
+python-bidi

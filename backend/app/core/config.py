@@ -95,6 +95,7 @@ class Settings(BaseSettings):
     # The trained handwriting model and the evaluator module beside it. Only
     # needed when HANDWRITING_MODEL_ENABLED is true.
     handwriting_dir: str = ""
+    cv_dir: str = ""
 
     # --- Story retrieval ----------------------------------------------------
 
@@ -134,6 +135,18 @@ class Settings(BaseSettings):
         if self.handwriting_dir:
             return Path(self.handwriting_dir)
         return _REPO_ROOT / "Handwriting Enhancer"
+
+    @property
+    def resolved_cv_dir(self) -> Path:
+        """Where `handwriting_cv.py` lives, with its artifacts/ and fonts/.
+
+        `cvf/` is the folder as the team pushed it. The reference bank and the
+        Amiri face are read relative to the .py, so the whole folder moves
+        together or not at all.
+        """
+        if self.cv_dir:
+            return Path(self.cv_dir)
+        return _REPO_ROOT / "cvf"
 
     @property
     def jwks_url(self) -> str:

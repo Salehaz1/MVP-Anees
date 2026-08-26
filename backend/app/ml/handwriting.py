@@ -30,7 +30,7 @@ import importlib.util
 import logging
 import os
 import pathlib
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 import numpy as np
@@ -40,11 +40,30 @@ logger = logging.getLogger(__name__)
 EVALUATOR_FILENAME = "evaluator.py"
 MODEL_FILENAME = "arabic_handwriting_model.h5"
 
+# The photo front end, from the team's Computer Vision project. It is the half
+# of `handwriting_cv.py` that runs without TensorFlow: page detection,
+# perspective warp, ink extraction, ruled-line removal, segmentation.
+#
+# `evaluator.py` has none of that — it was written for dataset rows, and its
+# front end assumes the glyph already fills the frame. Handed a photograph of a
+# page it does badly, which is what the "photo accuracy unmeasured" note in the
+# handoff was really about. Scoring still belongs to `evaluator.py`: it is the
+# trained model (93.5% top-1 measured on 200 held-out glyphs), and
+# `handwriting_cv`'s own CNN has no weights.
+CV_FILENAME = "handwriting_cv.py"
+
 
 def _handwriting_dir() -> pathlib.Path:
     from app.core.config import get_settings
 
     return get_settings().resolved_handwriting_dir
+
+
+def _cv_dir() -> pathlib.Path:
+    """Where `handwriting_cv.py` and its `artifacts/` and `fonts/` live."""
+    from app.core.config import get_settings
+
+    return get_settings().resolved_cv_dir
 
 # 29 classes: 28 letters plus hamza. Note this differs from the pronunciation
 # model's 28 — that one has an "Unknown" class instead of hamza.
@@ -105,6 +124,13 @@ class HandwritingResult:
     tier: str
     top_alternatives: list[tuple[str, float]]
     ink_fraction: float
+    # From the CV front end, when it ran. `page_detected` and `ruled_lines`
+    # say what it found in the photo; `diagnostics` are its measured reasons
+    # (missing, extra, coverage, tilt, offset). Empty when the front end was
+    # unavailable and the evaluator's own preprocessing was used instead.
+    page_detected: bool = False
+    ruled_lines: int = 0
+    diagnostics: dict[str, float] = field(default_factory=dict)
 
 
 def ink_fraction(canvas: np.ndarray) -> float:
@@ -130,6 +156,8 @@ class HandwritingModel:
         self._model_path = model_path or directory / MODEL_FILENAME
         self._evaluator: Any = None
         self._model: Any = None
+        self._cv: Any = None
+        self._cv_path = _cv_dir() / CV_FILENAME
 
     @property
     def is_ready(self) -> bool:
@@ -219,6 +247,100 @@ class HandwritingModel:
             raise ImageError("لم نتمكن من قراءة الصورة. أعد التقاطها")
         return image
 
+    def _load_cv(self) -> Any:
+        """Imports `handwriting_cv.py` and builds its classical half.
+
+        Imported by path, like the evaluator, so the team's file stays where
+        they put it. TensorFlow is absent on this interpreter (3.14), which the
+        module tolerates: everything used here — page detection, warp, ink
+        extraction, ruled-line removal, segmentation — is OpenCV and NumPy.
+        """
+        if self._cv is not None:
+            return self._cv
+        if not self._cv_path.exists():
+            raise FileNotFoundError(f"handwriting_cv not found: {self._cv_path}")
+
+        import matplotlib
+
+        # It draws figures for its own reports. Without a headless backend the
+        # import tries to open a window on a machine that has none.
+        matplotlib.use("Agg")
+
+        spec = importlib.util.spec_from_file_location(
+            "anees_handwriting_cv", self._cv_path
+        )
+        if spec is None or spec.loader is None:
+            raise ImportError(f"cannot import {self._cv_path}")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+
+        cv = module.AneesHandwritingCV()
+        cv.build_reference_bank()
+        self._cv = cv
+        logger.info("handwriting CV front end loaded from %s", self._cv_path)
+        return cv
+
+    def _to_canvas(
+        self, image: np.ndarray, target_letter: str
+    ) -> tuple[np.ndarray, bool, int, dict[str, float]]:
+        """Photograph -> the 32x32 canvas the trained evaluator expects.
+
+        The CV front end finds the page, flattens the perspective, drops ruled
+        lines and isolates the letter. Its canvas is 64x64 white-on-black, the
+        same convention as Hijja2, so it only needs resizing to the evaluator's
+        32x32.
+
+        If it cannot be loaded at all, the evaluator's own preprocessing is used
+        instead, so a missing `cvf/` degrades the photo handling rather than
+        taking the activity down.
+        """
+        try:
+            cv = self._load_cv()
+        except Exception:
+            logger.warning(
+                "CV front end unavailable; falling back to the evaluator's own "
+                "preprocessing, which does not handle pages or ruled lines",
+                exc_info=True,
+            )
+            return self._evaluator.preprocess_image(image), False, 0, {}
+
+        try:
+            stages = cv.preprocess_photo(image, target_letter)
+        except ValueError as error:
+            # Its own message names the usual causes — page not filling the
+            # frame, hard shadow, more than one letter — but it is English and
+            # written for a developer. The child gets the Arabic one.
+            logger.info("CV front end found no handwriting: %s", error)
+            raise ImageError(
+                "لم نجد كتابة في الصورة. صوّر الحرف على ورقة بيضاء"
+            ) from error
+
+        import cv2
+
+        child = np.asarray(stages["child"], dtype=np.uint8)
+        small = cv2.resize(child, (32, 32), interpolation=cv2.INTER_AREA)
+        canvas = (small.astype("float32") / 255.0).reshape(1, 32, 32, 1)
+
+        diagnostics: dict[str, float] = {}
+        try:
+            # Geometric only — `handwriting_cv`'s CNN has no trained weights —
+            # but the diagnostics are measured, not modelled, so they hold.
+            rating = cv.rate(stages, target_letter, model="geometric")
+            diagnostics = {
+                key: float(value)
+                for key, value in (rating.get("diagnostics") or {}).items()
+                if isinstance(value, (int, float))
+            }
+        except Exception:
+            logger.info("CV diagnostics unavailable", exc_info=True)
+
+        return (
+            canvas,
+            bool(stages.get("page_found", False)),
+            int(stages.get("n_rules", 0) or 0),
+            diagnostics,
+        )
+
     def evaluate(self, image: np.ndarray, target_letter: str) -> HandwritingResult:
         """Scores a photographed letter. Blocking; run in a thread."""
         if not self.is_ready:
@@ -228,10 +350,9 @@ class HandwritingModel:
         if target_letter not in letters:
             raise ImageError("هذا الحرف غير متاح للتدريب")
 
-        # The evaluator's own preprocessing, used unchanged so photographs and
-        # dataset rows end up with identical statistics — the property its
-        # author went to some trouble to guarantee.
-        canvas = self._evaluator.preprocess_image(image)
+        canvas, page_detected, ruled_lines, diagnostics = self._to_canvas(
+            image, target_letter
+        )
 
         fraction = ink_fraction(canvas)
         if fraction < MIN_INK_FRACTION:
@@ -252,4 +373,7 @@ class HandwritingModel:
             tier=raw["tier"],
             top_alternatives=[(letter, round(prob, 1)) for _, letter, prob in raw["top3"]],
             ink_fraction=round(fraction, 4),
+            page_detected=page_detected,
+            ruled_lines=ruled_lines,
+            diagnostics=diagnostics,
         )

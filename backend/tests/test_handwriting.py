@@ -294,3 +294,90 @@ async def test_the_photograph_itself_is_never_stored():
     _, payload = scope.inserted[0]
     assert "image_path" not in payload
     assert not any(isinstance(v, (bytes, bytearray)) for v in payload.values())
+
+
+def test_the_cv_front_end_is_used_for_photos(monkeypatch):
+    """The photo front end comes from `handwriting_cv.py`, not the evaluator.
+
+    `evaluator.py` was written for dataset rows: its preprocessing assumes the
+    glyph already fills the frame, with no page detection, perspective warp or
+    ruled-line removal. Those are exactly what a photograph of a page needs,
+    and they live in the team's CV project.
+    """
+    from app.ml import handwriting as hw
+
+    model = hw.HandwritingModel()
+
+    calls = {"cv": 0, "evaluator": 0}
+
+    class FakeCV:
+        def preprocess_photo(self, image, letter=None):
+            calls["cv"] += 1
+            return {
+                "child": np.zeros((64, 64), dtype=np.uint8),
+                "page_found": True,
+                "n_rules": 2,
+            }
+
+        def rate(self, stages, letter, model="geometric"):
+            return {"diagnostics": {"missing": 0.1, "extra": 0.2}}
+
+    class FakeEvaluator:
+        def preprocess_image(self, image):
+            calls["evaluator"] += 1
+            return np.zeros((1, 32, 32, 1), dtype="float32")
+
+    monkeypatch.setattr(model, "_load_cv", lambda: FakeCV())
+    model._evaluator = FakeEvaluator()
+
+    canvas, page, rules, diagnostics = model._to_canvas(object(), "ب")
+
+    assert calls["cv"] == 1
+    assert calls["evaluator"] == 0, "the evaluator's front end must not be used for photos"
+    assert canvas.shape == (1, 32, 32, 1)
+    assert page is True
+    assert rules == 2
+    assert diagnostics == {"missing": 0.1, "extra": 0.2}
+
+
+def test_a_photo_with_no_writing_gets_the_arabic_guidance(monkeypatch):
+    """The CV front end's own message names the causes but is English and
+    written for a developer. The child gets the Arabic one."""
+    from app.ml import handwriting as hw
+
+    model = hw.HandwritingModel()
+
+    class RefusingCV:
+        def preprocess_photo(self, image, letter=None):
+            raise ValueError("no handwriting found in this photo.")
+
+    monkeypatch.setattr(model, "_load_cv", lambda: RefusingCV())
+
+    with pytest.raises(hw.ImageError) as caught:
+        model._to_canvas(object(), "ب")
+    assert "لم نجد كتابة في الصورة" in str(caught.value)
+
+
+def test_a_missing_cv_folder_falls_back_rather_than_failing(monkeypatch):
+    """A missing `cvf/` degrades photo handling; it does not take مقيم الخط down."""
+    from app.ml import handwriting as hw
+
+    model = hw.HandwritingModel()
+    used = {"evaluator": 0}
+
+    class FakeEvaluator:
+        def preprocess_image(self, image):
+            used["evaluator"] += 1
+            return np.zeros((1, 32, 32, 1), dtype="float32")
+
+    def boom():
+        raise FileNotFoundError("handwriting_cv not found")
+
+    monkeypatch.setattr(model, "_load_cv", boom)
+    model._evaluator = FakeEvaluator()
+
+    canvas, page, rules, diagnostics = model._to_canvas(object(), "ب")
+
+    assert used["evaluator"] == 1
+    assert canvas.shape == (1, 32, 32, 1)
+    assert (page, rules, diagnostics) == (False, 0, {})

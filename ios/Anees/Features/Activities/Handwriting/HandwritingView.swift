@@ -1,11 +1,21 @@
 import SwiftUI
 
-/// ✏️ مقيم الخط — write a letter on paper, photograph it, get it graded.
+/// ✏️ مقيم الخط — photograph what you wrote, say which letter it is, get it graded.
+///
+/// The photo comes first. Which letter the child wrote is asked afterwards
+/// rather than detected: the classifier reaches 93.5% on dataset glyphs but is
+/// unreliable on photographs, and a wrong detection would score the writing
+/// against a letter the child never wrote. Asking costs one tap and makes the
+/// score mean what it says.
 @MainActor
 final class HandwritingViewModel: ActivityViewModel {
     @Published private(set) var letters: ActivityState<[String]> = .idle
     @Published private(set) var result: ActivityState<HandwritingResult> = .idle
     @Published var selectedLetter: String?
+
+    /// The photo being graded, held here rather than in the camera model so it
+    /// survives until the round is done and "صورة أخرى" is an explicit choice.
+    @Published private(set) var photo: Data?
 
     private let api: AneesAPI
     private let childId: String
@@ -26,13 +36,16 @@ final class HandwritingViewModel: ActivityViewModel {
         }
     }
 
-    func select(_ letter: String) {
-        selectedLetter = letter
+    func acceptPhoto(_ jpeg: Data) {
+        photo = jpeg
+        selectedLetter = nil
         result = .idle
     }
 
-    func evaluate(jpeg: Data) async {
-        guard let letter = selectedLetter else { return }
+    /// Picking the letter is what starts the grading — the photo is already in.
+    func select(_ letter: String) async {
+        guard let jpeg = photo else { return }
+        selectedLetter = letter
         result = .loading
 
         let scored = await attempt {
@@ -46,9 +59,15 @@ final class HandwritingViewModel: ActivityViewModel {
         }
     }
 
-    func tryAgain() { result = .idle }
-
+    /// Back to the letter question, keeping the photo.
     func chooseAnother() {
+        selectedLetter = nil
+        result = .idle
+    }
+
+    /// Back to the start.
+    func retakePhoto() {
+        photo = nil
         selectedLetter = nil
         result = .idle
     }
@@ -72,12 +91,14 @@ struct HandwritingView: View {
     private let columns = [GridItem(.adaptive(minimum: 48), spacing: AppSpacing.sm)]
 
     var body: some View {
-        ActivityScaffold(module: .handwriting, subtitle: "اكتب الحرف على ورقة وصوّره") {
+        ActivityScaffold(module: .handwriting, subtitle: "صوّر ما كتبته، ثم اختر الحرف") {
             VStack(alignment: .leading, spacing: AppSpacing.lg) {
-                if model.selectedLetter == nil {
-                    letterPicker
+                if model.photo == nil {
+                    capture
+                } else if model.selectedLetter == nil {
+                    askWhichLetter
                 } else {
-                    practice
+                    outcome
                 }
             }
             .padding(.top, AppSpacing.sm)
@@ -87,10 +108,75 @@ struct HandwritingView: View {
         .sheet(isPresented: $isCapturing) {
             LetterCamera(source: .camera) { image in
                 camera.accept(image)
+                if let jpeg = camera.captured {
+                    model.acceptPhoto(jpeg)
+                    camera.clear()
+                }
             }
             .ignoresSafeArea()
         }
         #endif
+    }
+
+    /// Step one: the photo.
+    @ViewBuilder
+    private var capture: some View {
+        VStack(spacing: AppSpacing.md) {
+            // The backend refuses blank pages and busy backgrounds, so saying
+            // what makes a usable photo is cheaper than being turned away
+            // after taking one.
+            Text("اكتب الحرف كبيرًا على ورقة بيضاء، وصوّره وحده في ضوء جيد")
+                .font(AppTypography.callout)
+                .foregroundStyle(AppColors.inkSoft)
+                .multilineTextAlignment(.center)
+                .arabicText()
+
+            Button {
+                isCapturing = true
+            } label: {
+                HStack(spacing: AppSpacing.sm) {
+                    Image(systemName: AppIcons.camera)
+                    Text("صوّر ما كتبته")
+                }
+            }
+            .buttonStyle(.appPrimary)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    /// Step two: which letter is in the photo.
+    @ViewBuilder
+    private var askWhichLetter: some View {
+        VStack(alignment: .leading, spacing: AppSpacing.lg) {
+            SectionHeader(title: "أي حرف كتبت؟")
+            letterPicker
+            Button("صورة أخرى") { model.retakePhoto() }
+                .buttonStyle(.appTertiary)
+        }
+    }
+
+    /// Step three: the grade.
+    @ViewBuilder
+    private var outcome: some View {
+        VStack(spacing: AppSpacing.lg) {
+            switch model.result {
+            case .loading:
+                ActivityLoading(message: "نقيّم خطك…")
+            case .loaded(let scored):
+                feedback(scored)
+            case .failed(let failure):
+                ActivityError(failure: failure) { model.chooseAnother() }
+            case .idle:
+                EmptyView()
+            }
+
+            HStack(spacing: AppSpacing.md) {
+                Button("حرف آخر") { model.chooseAnother() }
+                    .buttonStyle(.appTertiary)
+                Button("صورة أخرى") { model.retakePhoto() }
+                    .buttonStyle(.appPrimary)
+            }
+        }
     }
 
     @ViewBuilder
@@ -109,7 +195,7 @@ struct HandwritingView: View {
                 SectionHeader(title: "أي حرف ستكتب؟")
                 LazyVGrid(columns: columns, spacing: AppSpacing.sm) {
                     ForEach(letters, id: \.self) { letter in
-                        Button { model.select(letter) } label: {
+                        Button { Task { await model.select(letter) } } label: {
                             Text(letter)
                                 .font(AppTypography.title)
                                 .foregroundStyle(AppColors.handwritingAccent)
@@ -131,79 +217,6 @@ struct HandwritingView: View {
     }
 
     @ViewBuilder
-    private var practice: some View {
-        if let letter = model.selectedLetter {
-            VStack(spacing: AppSpacing.lg) {
-                Text(letter)
-                    .font(AppTypography.letterShowcase)
-                    .foregroundStyle(AppColors.handwritingAccent)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, AppSpacing.md)
-                    .background(
-                        RoundedRectangle(cornerRadius: AppCornerRadius.xl, style: .continuous)
-                            .fill(AppColors.handwritingFill)
-                    )
-
-                switch model.result {
-                case .loading:
-                    ActivityLoading(message: "نقيّم خطك…")
-                case .loaded(let scored):
-                    feedback(scored)
-                case .failed(let failure):
-                    ActivityError(failure: failure) { model.tryAgain() }
-                    captureControls
-                case .idle:
-                    captureControls
-                }
-
-                Button("اختر حرفًا آخر") { model.chooseAnother() }
-                    .buttonStyle(.appTertiary)
-            }
-        }
-    }
-
-    @ViewBuilder
-    private var captureControls: some View {
-        VStack(spacing: AppSpacing.md) {
-            // The rejection band in the backend refuses blank pages and busy
-            // backgrounds. Saying what makes a good photo up front is cheaper
-            // than the child being turned away after taking one.
-            Text("اكتب الحرف كبيرًا على ورقة بيضاء، وصوّره وحده في ضوء جيد")
-                .font(AppTypography.callout)
-                .foregroundStyle(AppColors.inkSoft)
-                .multilineTextAlignment(.center)
-                .arabicText()
-
-            if camera.captured != nil {
-                HStack(spacing: AppSpacing.md) {
-                    Button("صورة أخرى") {
-                        camera.clear()
-                        isCapturing = true
-                    }
-                    .buttonStyle(.appTertiary)
-
-                    Button("قيّم خطي") {
-                        if let jpeg = camera.captured {
-                            camera.clear()
-                            Task { await model.evaluate(jpeg: jpeg) }
-                        }
-                    }
-                    .buttonStyle(.appPrimary)
-                }
-            } else {
-                Button {
-                    isCapturing = true
-                } label: {
-                    HStack(spacing: AppSpacing.sm) {
-                        Image(systemName: AppIcons.camera)
-                        Text("صوّر الحرف")
-                    }
-                }
-                .buttonStyle(.appPrimary)
-            }
-        }
-    }
-
     private func feedback(_ scored: HandwritingResult) -> some View {
         VStack(spacing: AppSpacing.md) {
             ScoreBadge(score: scored.score)
@@ -219,11 +232,6 @@ struct HandwritingView: View {
                 .multilineTextAlignment(.center)
                 .arabicText()
 
-            Button("جرّب مرة أخرى") {
-                model.tryAgain()
-                camera.clear()
-            }
-            .buttonStyle(.appPrimary)
         }
         .padding(AppSpacing.md)
         .frame(maxWidth: .infinity)

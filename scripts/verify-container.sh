@@ -125,6 +125,17 @@ else
     failures=$((failures + 1))
 fi
 
+# The curated questions are the source of truth for لعبة الكلمات. Left out of
+# the image the game still runs, but silently on generated questions instead —
+# the exact drift the curated bank exists to prevent, and invisible in logs
+# unless something looks for it.
+if [[ "$STARTUP_LOG" == *"curated questions loaded"* ]]; then
+    echo "  ok   curated questions loaded in the image"
+else
+    echo "  FAIL curated questions did not load"
+    failures=$((failures + 1))
+fi
+
 if [[ "$(docker exec "$NAME" id 2>/dev/null)" == *"uid=1000(anees)"* ]]; then
     echo "  ok   runs as a non-root user"
 else

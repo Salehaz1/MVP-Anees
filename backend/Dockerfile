@@ -73,6 +73,7 @@ COPY --chown=anees:anees backend/app ./app
 COPY --chown=anees:anees \
     datasets/Anees_Curated_Word_Bank.csv \
     datasets/Formatted-MSA-prompts-stories-for-fine-tuning.csv \
+    datasets/questions.json \
     ./datasets/
 
 ENV DATASETS_DIR=/srv/anees/datasets \

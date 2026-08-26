@@ -911,11 +911,14 @@ await handwriting.loadLetters()
 // 29 classes on the server, but the list is read from it rather than assumed.
 expectEqual("letters from the server", await handwriting.letters.value?.count ?? 0, 4)
 
-await MainActor.run { handwriting.select("ب") }
+// The photo comes first; choosing the letter is what starts the grading.
+await MainActor.run { handwriting.acceptPhoto(Data([0xFF, 0xD8, 0xFF])) }
+expect("photo held", await handwriting.photo != nil)
+expect("nothing graded before a letter is chosen", await handwriting.result.value == nil)
 StubProtocol.handler = { _ in
     (200, Data(#"{"target_letter":"ب","predicted_letter":"ب","score":88,"grade":"excellent","message":"أحسنت","hint":"اكتبه ثلاث مرات","alternatives":["ب","ت"]}"#.utf8))
 }
-await handwriting.evaluate(jpeg: Data([0xFF, 0xD8, 0xFF]))
+await handwriting.select("ب")
 expectEqual("graded", await handwriting.result.value?.score ?? 0, 88)
 expectEqual("grade band", await handwriting.result.value?.grade ?? "", "excellent")
 
@@ -923,13 +926,21 @@ section("مقيم الخط · an unusable photo surfaces the server's guidance")
 StubProtocol.handler = { _ in
     (422, Data(#"{"code":"unusable_image","message":"لم نجد كتابة في الصورة. صوّر الحرف على ورقة بيضاء"}"#.utf8))
 }
-await handwriting.evaluate(jpeg: Data([0xFF, 0xD8, 0xFF]))
+await MainActor.run { handwriting.acceptPhoto(Data([0xFF, 0xD8, 0xFF])) }
+await handwriting.select("ب")
 expectEqual(
     "guidance shown",
     await handwriting.result.failure?.message ?? "",
     "لم نجد كتابة في الصورة. صوّر الحرف على ورقة بيضاء"
 )
 expect("not retryable — a new photo is needed", !(await handwriting.result.failure?.canRetry ?? true))
+
+// Retaking clears the round; choosing another letter keeps the photo.
+await MainActor.run { handwriting.chooseAnother() }
+expect("photo kept when only the letter changes", await handwriting.photo != nil)
+await MainActor.run { handwriting.retakePhoto() }
+expect("photo cleared on retake", await handwriting.photo == nil)
+expect("letter cleared on retake", await handwriting.selectedLetter == nil)
 
 // ─────────────────────────────────────────────────────────────
 print("\n\(checks) checks")
