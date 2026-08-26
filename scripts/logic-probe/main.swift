@@ -165,6 +165,15 @@ expect("voiceBuddy excluded", !LearningModule.available.contains(.voiceBuddy))
 // رفيق القراءة is built and its endpoints stay live; it is simply not offered
 // on the home grid. اصنع قصتك covers the same ground for the child.
 expect("reading not offered", !LearningModule.available.contains(.reading))
+
+section("Models · the tab bar shows only الرئيسية and مكتبتي")
+expectEqual("visible tabs", AppTab.visible.count, 2)
+expectEqual("home first", AppTab.visible.first, .home)
+expect("إنجازاتي hidden", !AppTab.visible.contains(.achievements))
+expect("لوحة الأهل hidden", !AppTab.visible.contains(.parent))
+// The cases stay so HomeView's switch remains exhaustive and putting a tab
+// back is one line, not a re-wiring.
+expectEqual("cases kept", AppTab.allCases.count, 4)
 expect("ids unique", Set(LearningModule.allCases.map(\.id)).count == LearningModule.allCases.count)
 expect("all have Arabic titles", LearningModule.allCases.allSatisfy { module in
     module.title.unicodeScalars.contains { (0x0600...0x06FF).contains($0.value) }
@@ -912,7 +921,7 @@ await handwriting.loadLetters()
 expectEqual("letters from the server", await handwriting.letters.value?.count ?? 0, 4)
 
 // The photo comes first; choosing the letter is what starts the grading.
-await MainActor.run { handwriting.acceptPhoto(Data([0xFF, 0xD8, 0xFF])) }
+await handwriting.acceptPhoto(Data([0xFF, 0xD8, 0xFF]))
 expect("photo held", await handwriting.photo != nil)
 expect("nothing graded before a letter is chosen", await handwriting.result.value == nil)
 StubProtocol.handler = { _ in
@@ -926,7 +935,7 @@ section("مقيم الخط · an unusable photo surfaces the server's guidance")
 StubProtocol.handler = { _ in
     (422, Data(#"{"code":"unusable_image","message":"لم نجد كتابة في الصورة. صوّر الحرف على ورقة بيضاء"}"#.utf8))
 }
-await MainActor.run { handwriting.acceptPhoto(Data([0xFF, 0xD8, 0xFF])) }
+await handwriting.acceptPhoto(Data([0xFF, 0xD8, 0xFF]))
 await handwriting.select("ب")
 expectEqual(
     "guidance shown",

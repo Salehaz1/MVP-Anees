@@ -262,7 +262,7 @@ struct AnswerOption: View {
 
 // MARK: - Tab bar
 
-/// The four root destinations.
+/// The root destinations.
 enum AppTab: String, CaseIterable, Identifiable {
     case home
     case library
@@ -270,6 +270,14 @@ enum AppTab: String, CaseIterable, Identifiable {
     case parent
 
     var id: String { rawValue }
+
+    /// What the tab bar shows.
+    ///
+    /// إنجازاتي and لوحة الأهل are built and their screens still work — they
+    /// are simply not offered here. Kept as cases rather than deleted so
+    /// `HomeView`'s switch stays exhaustive and nothing else has to change to
+    /// put them back.
+    static var visible: [AppTab] { [.home, .library] }
 
     var title: String {
         switch self {
@@ -326,7 +334,7 @@ struct AppTabBar: View {
 
     var body: some View {
         HStack(spacing: AppSpacing.xs) {
-            ForEach(AppTab.allCases) { tab in
+            ForEach(AppTab.visible) { tab in
                 AppTabItem(tab: tab, isSelected: tab == selection) {
                     selection = tab
                 }

@@ -304,29 +304,15 @@ struct GameView: View {
     private var finished: some View {
         if let summary = model.summary {
             VStack(spacing: AppSpacing.lg) {
-                ScoreBadge(
-                    score: summary.accuracy,
-                    caption: "\(summary.questionsCorrect.arabicCount) من \(summary.questionsTotal.arabicCount) إجابات صحيحة"
-                )
-
+                // No count, no points, no accuracy. The round is over and the
+                // only thing offered is another one: a number at the end turns
+                // a word game into a test, and a child who reads "4 / 10" stops
+                // playing rather than plays again. The server still records the
+                // score — this only declines to put it on the last screen.
                 Text(summary.feedback)
                     .font(AppTypography.headline)
                     .foregroundStyle(AppColors.ink)
                     .multilineTextAlignment(.center)
-
-                // Two different quantities, labelled as such: points earned,
-                // and the share answered correctly. They read the same at a
-                // ten-question round and diverge at any other length.
-                HStack(spacing: AppSpacing.md) {
-                    StatCard(
-                        value: summary.score.arabicCount, label: "نقطة",
-                        icon: AppIcons.star, accent: AppColors.amber
-                    )
-                    StatCard(
-                        value: summary.accuracy.arabicCount + "%", label: "الدقة",
-                        icon: "target", accent: AppColors.teal
-                    )
-                }
 
                 if !summary.achievementsUnlocked.isEmpty {
                     UnlockedBanner(count: summary.achievementsUnlocked.count)
@@ -355,7 +341,11 @@ private struct UnlockedBanner: View {
                 Text(count == 1 ? "إنجاز جديد!" : "\(count.arabicCount) إنجازات جديدة!")
                     .font(AppTypography.bodyEmphasis)
                     .foregroundStyle(AppColors.ink)
-                Text("افتح إنجازاتي لتراها")
+                // Was "افتح إنجازاتي لتراها". إنجازاتي is no longer in the tab
+                // bar, so that sent a child looking for a destination that is
+                // not there. The unlock is still worth announcing; the
+                // directions are not.
+                Text(count == 1 ? "أحرزت إنجازًا جديدًا" : "أحرزت إنجازات جديدة")
                     .font(AppTypography.caption)
                     .foregroundStyle(AppColors.inkSoft)
             }
@@ -366,6 +356,53 @@ private struct UnlockedBanner: View {
         .background(
             RoundedRectangle(cornerRadius: AppCornerRadius.lg, style: .continuous)
                 .fill(AppColors.amberSoft)
+        )
+    }
+}
+
+/// The round's result as a count: "7 / 10" over "إجابات صحيحة".
+///
+/// The ring is filled by the same fraction, so the shape still reads at a
+/// glance, but the figure inside is the one the child was actually asked about.
+/// `bidiIsolated` keeps "7 / 10" from being reordered by the surrounding RTL —
+/// the slash is a neutral character and bidi will happily move it.
+private struct CorrectCountBadge: View {
+    let correct: Int
+    let total: Int
+
+    private var fraction: Double {
+        total > 0 ? Double(correct) / Double(total) : 0
+    }
+
+    private var tint: Color {
+        if fraction >= 0.85 { return AppColors.success }
+        if fraction >= 0.6 { return AppColors.teal }
+        return AppColors.warning
+    }
+
+    var body: some View {
+        VStack(spacing: AppSpacing.xs) {
+            ZStack {
+                Circle()
+                    .stroke(AppColors.backgroundAlt, lineWidth: 10)
+                Circle()
+                    .trim(from: 0, to: CGFloat(min(max(fraction, 0), 1)))
+                    .stroke(tint, style: StrokeStyle(lineWidth: 10, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+
+                Text("\(correct.arabicCount) / \(total.arabicCount)".bidiIsolated)
+                    .font(AppTypography.numeral)
+                    .foregroundStyle(AppColors.ink)
+            }
+            .frame(width: 108, height: 108)
+
+            Text("إجابات صحيحة")
+                .font(AppTypography.callout)
+                .foregroundStyle(AppColors.inkSoft)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(
+            Text("\(correct.arabicCount) إجابات صحيحة من \(total.arabicCount)")
         )
     }
 }

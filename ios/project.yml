@@ -54,6 +54,12 @@ targets:
           يستخدم أنيس الميكروفون لسماع نطقك للحروف وتقييمه. لا يتم حفظ التسجيل.
         NSCameraUsageDescription: >-
           يستخدم أنيس الكاميرا لتصوير الحرف الذي كتبته وتقييم خطك. لا يتم حفظ الصورة.
+        # Reading one chosen photo. UIImagePickerController's library source has
+        # run out of process since iOS 11 and usually does not prompt, but the
+        # key is what stops it prompting *and* what App Review expects for an
+        # app that opens the library at all.
+        NSPhotoLibraryUsageDescription: >-
+          يستخدم أنيس صورك لاختيار صورة الحرف الذي كتبته وتقييم خطك. لا يتم حفظ الصورة.
         # Local development talks to uvicorn over plain HTTP on loopback, which
         # ATS blocks by default. Scoped to localhost only — every other host
         # still requires HTTPS, so this cannot weaken the shipped app.

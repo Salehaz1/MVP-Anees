@@ -35,6 +35,8 @@
 	<string>يستخدم أنيس الكاميرا لتصوير الحرف الذي كتبته وتقييم خطك. لا يتم حفظ الصورة.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>يستخدم أنيس الميكروفون لسماع نطقك للحروف وتقييمه. لا يتم حفظ التسجيل.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>يستخدم أنيس صورك لاختيار صورة الحرف الذي كتبته وتقييم خطك. لا يتم حفظ الصورة.</string>
 	<key>SUPABASE_ANON_KEY</key>
 	<string>$(SUPABASE_ANON_KEY)</string>
 	<key>SUPABASE_HOST</key>

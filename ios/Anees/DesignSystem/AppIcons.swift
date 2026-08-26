@@ -44,6 +44,8 @@ enum AppIcons {
     static let pause = "pause.fill"
     static let record = "mic.fill"
     static let camera = "camera.fill"
+    /// Choosing an existing photo rather than taking one.
+    static let photoLibrary = "photo.on.rectangle"
     static let listen = "speaker.wave.2.fill"
     static let retry = "arrow.clockwise"
     static let close = "xmark"

@@ -36,10 +36,14 @@ final class HandwritingViewModel: ActivityViewModel {
         }
     }
 
-    func acceptPhoto(_ jpeg: Data) {
+    func acceptPhoto(_ jpeg: Data) async {
         photo = jpeg
         selectedLetter = nil
         result = .idle
+        // Fetched here rather than when the screen opens: the list is only
+        // needed once there is a photo to label, and step one should not
+        // depend on the network at all.
+        await loadLetters()
     }
 
     /// Picking the letter is what starts the grading — the photo is already in.
@@ -76,7 +80,9 @@ final class HandwritingViewModel: ActivityViewModel {
 struct HandwritingView: View {
     @StateObject private var model: HandwritingViewModel
     @StateObject private var camera = LetterCameraModel()
-    @State private var isCapturing = false
+    /// Which picker is open, if any. Two sources rather than one flag so
+    /// "صوّر" and "اختر من الصور" cannot both be true and race each other.
+    @State private var pickerSource: LetterImageSource?
 
     init(api: AneesAPI, childId: String) {
         _model = StateObject(
@@ -103,14 +109,16 @@ struct HandwritingView: View {
             }
             .padding(.top, AppSpacing.sm)
         }
-        .task { await model.loadLetters() }
         #if os(iOS)
-        .sheet(isPresented: $isCapturing) {
-            LetterCamera(source: .camera) { image in
+        .sheet(item: $pickerSource) { source in
+            // A cancelled pick simply never calls back, and the sheet closes
+            // with `model.photo` still nil — the screen stays on step one
+            // rather than advancing to a letter question with no image.
+            LetterCamera(source: source) { image in
                 camera.accept(image)
                 if let jpeg = camera.captured {
-                    model.acceptPhoto(jpeg)
                     camera.clear()
+                    Task { await model.acceptPhoto(jpeg) }
                 }
             }
             .ignoresSafeArea()
@@ -132,7 +140,7 @@ struct HandwritingView: View {
                 .arabicText()
 
             Button {
-                isCapturing = true
+                pickerSource = .camera
             } label: {
                 HStack(spacing: AppSpacing.sm) {
                     Image(systemName: AppIcons.camera)
@@ -140,6 +148,19 @@ struct HandwritingView: View {
                 }
             }
             .buttonStyle(.appPrimary)
+
+            // Photographing on the spot is not always possible — the writing
+            // may already be on the camera roll, and the Simulator has no
+            // camera at all.
+            Button {
+                pickerSource = .library
+            } label: {
+                HStack(spacing: AppSpacing.sm) {
+                    Image(systemName: AppIcons.photoLibrary)
+                    Text("اختر من الصور")
+                }
+            }
+            .buttonStyle(.appTertiary)
         }
         .frame(maxWidth: .infinity)
     }

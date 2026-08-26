@@ -61,20 +61,28 @@ final class LetterCameraModel: ObservableObject {
     }
 }
 
+/// Where a photo comes from.
+///
+/// Declared outside the `#if os(iOS)` block below because `HandwritingView`
+/// holds one in `@State`, and `scripts/typecheck-ios.sh` compiles that view
+/// against the macOS SDK where `LetterCamera` itself does not exist.
+enum LetterImageSource: String, Identifiable {
+    case camera
+    case library
+
+    var id: String { rawValue }
+}
+
 #if os(iOS)
 /// Thin wrapper over `UIImagePickerController`.
 ///
-/// Used rather than `PhotosPicker` because this needs the *camera*: the child
-/// writes a letter on paper and photographs it, and a library picker would be a
-/// detour through the photo roll for an image that does not exist yet. The
-/// picker also returns a `UIImage`, which is what the JPEG encoding above needs.
+/// Used rather than `PhotosPicker` because it serves both sources from one
+/// type and hands back a `UIImage`, which is what the JPEG encoding above
+/// needs. The camera is the usual route — the child writes on paper and
+/// photographs it — but the writing is often already on the roll, and the
+/// Simulator has no camera at all.
 struct LetterCamera: UIViewControllerRepresentable {
-    enum Source {
-        case camera
-        case library
-    }
-
-    let source: Source
+    let source: LetterImageSource
     let onCapture: (UIImage) -> Void
     @Environment(\.dismiss) private var dismiss
 
