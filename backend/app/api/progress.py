@@ -89,6 +89,10 @@ class ChildProgress(AneesModel):
     total_minutes: int = Field(ge=0)
 
 
+def _module(progress) -> ModuleProgress:
+    return ModuleProgress(attempts=progress.attempts, average_score=progress.average_score)
+
+
 @router.get("/child/{child_id}", response_model=ChildProgress, summary="Parent dashboard")
 async def child_progress(
     request: Request,
@@ -112,10 +116,13 @@ async def child_progress(
         points=data.points,
         streak_days=data.streak_days,
         level_progress=data.level_progress,
-        writing=ModuleProgress(**vars(data.writing)),
-        pronunciation=ModuleProgress(**vars(data.pronunciation)),
-        handwriting=ModuleProgress(**vars(data.handwriting)),
-        reading=ModuleProgress(**vars(data.reading)),
+        # Field by field, not `**vars(...)`: the service's ModuleProgress is a
+        # slots dataclass with no __dict__, so vars() raised TypeError and
+        # every request to this route returned 500.
+        writing=_module(data.writing),
+        pronunciation=_module(data.pronunciation),
+        handwriting=_module(data.handwriting),
+        reading=_module(data.reading),
         games_played=data.games_played,
         best_game_accuracy=data.best_game_accuracy,
         stories_created=data.stories_created,

@@ -301,3 +301,40 @@ async def test_an_unreadable_error_view_does_not_take_the_dashboard_down():
     data = await service.child_progress("c1")
     assert data.common_errors == []
     assert data.writing.attempts == 48
+
+
+# --- The route -------------------------------------------------------------
+
+
+def test_the_dashboard_route_serves_the_service_result(settings, auth_headers, primed_jwks):
+    """Through the HTTP layer, not just the service.
+
+    Every test above calls ProgressService directly, which is how the handler
+    shipped calling `vars()` on the service's slots dataclasses — a TypeError,
+    so GET /progress/child/{id} answered 500 for every child while every
+    service test passed. Found by calling the route against a real database.
+    """
+    from fastapi.testclient import TestClient
+
+    from app.main import create_app
+
+    app = create_app(settings)
+    # Lifespan is not entered (no `with`), so the clients it would build are
+    # replaced here by the same fakes the service tests use.
+    app.state.supabase = FakeSupabase(FakeScope(
+        progress=FULL_PROGRESS,
+        daily=[{"day": date.today().isoformat(), "activities_completed": 3, "minutes_spent": 12}],
+        errors=[{"wrong": "الى", "correct": "إلى", "occurrences": 9}],
+    ))
+    app.state.ai = None
+
+    response = TestClient(app).get("/api/v1/progress/child/c1", headers=auth_headers)
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["writing"] == {"attempts": 48, "average_score": 87}
+    assert body["pronunciation"] == {"attempts": 20, "average_score": 82}
+    assert body["handwriting"] == {"attempts": 15, "average_score": 79}
+    assert body["reading"] == {"attempts": 12, "average_score": 90}
+    assert len(body["weekly_activity"]) == 7
+    assert body["common_errors"][0]["category"] == "hamza"
