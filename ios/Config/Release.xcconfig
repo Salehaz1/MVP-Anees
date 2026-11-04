@@ -1,0 +1,14 @@
+// Release configuration — archives, TestFlight, the App Store. Committed.
+//
+// Always the cloud project. Deliberately does not include Local.xcconfig, so no
+// local host, local key, or APP_ENV switch can reach a shipped build, and no
+// App Transport Security exception is added.
+
+#include "Secrets.xcconfig"
+
+ANEES_APP_ENV = cloud
+ANEES_SUPABASE_HOST = $(SUPABASE_HOST)
+ANEES_SUPABASE_ANON_KEY = $(SUPABASE_ANON_KEY)
+ANEES_API_HOST = $(API_HOST)
+
+ANEES_ALLOW_LOCAL_HTTP = NO

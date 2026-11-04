@@ -128,6 +128,7 @@
 		5ACE2302838EE5B3D97F120E /* RightToLeftTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RightToLeftTests.swift; sourceTree = "<group>"; };
 		5BC4A1E8C4DCB50E407E30D4 /* AppIcons.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppIcons.swift; sourceTree = "<group>"; };
 		61FB7EED875F64EA1903EC7A /* ValidationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ValidationTests.swift; sourceTree = "<group>"; };
+		62139EB97797BA91F7BF8A14 /* Debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Debug.xcconfig; sourceTree = "<group>"; };
 		662AE24E1965E204036B1614 /* AppShadows.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppShadows.swift; sourceTree = "<group>"; };
 		6C3327089ED92DADB1440571 /* AuthViewModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthViewModels.swift; sourceTree = "<group>"; };
 		72600A767D0455B1D8134FBC /* SessionStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionStore.swift; sourceTree = "<group>"; };
@@ -141,11 +142,11 @@
 		8B32A7EFB954E69C2E2C787E /* AchievementsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AchievementsView.swift; sourceTree = "<group>"; };
 		8D4FB48ED61B3D30E8E202B4 /* LearningModuleTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LearningModuleTests.swift; sourceTree = "<group>"; };
 		90039555683FE6EE0AA4745B /* AneesTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = AneesTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		98B7B2688CB171822902D4AC /* Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Release.xcconfig; sourceTree = "<group>"; };
 		9DF7E7F080882356AFE2A46D /* AppConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppConfig.swift; sourceTree = "<group>"; };
 		A07E58DF34234854BFF28CF6 /* LibraryViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryViewModel.swift; sourceTree = "<group>"; };
 		A2E394931D17AACD50F097A3 /* AppMotion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppMotion.swift; sourceTree = "<group>"; };
 		A4119CA9AE5745CC405A2017 /* AppLocaleTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLocaleTests.swift; sourceTree = "<group>"; };
-		A7ECDC9C301C27178C1C6B8F /* Secrets.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Secrets.xcconfig; sourceTree = "<group>"; };
 		A9871EF2E93A09014667E7E9 /* RightToLeft.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RightToLeft.swift; sourceTree = "<group>"; };
 		AA438BAC4B7993F284D5381C /* AppCornerRadius.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppCornerRadius.swift; sourceTree = "<group>"; };
 		B0733EE7DB0C0798AD1C5A74 /* SplashView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SplashView.swift; sourceTree = "<group>"; };
@@ -282,7 +283,8 @@
 		4B0C7B580A144F80F45FE599 /* Config */ = {
 			isa = PBXGroup;
 			children = (
-				A7ECDC9C301C27178C1C6B8F /* Secrets.xcconfig */,
+				62139EB97797BA91F7BF8A14 /* Debug.xcconfig */,
+				98B7B2688CB171822902D4AC /* Release.xcconfig */,
 			);
 			path = Config;
 			sourceTree = "<group>";
@@ -508,6 +510,7 @@
 			buildPhases = (
 				B4BE82A50B3915A12E225B3A /* Sources */,
 				2AA17F1667A7913F3D8CF97F /* Resources */,
+				B7B0C553D3D4BC8BBC3A1BA4 /* Allow local HTTP (Debug only) */,
 			);
 			buildRules = (
 			);
@@ -574,6 +577,31 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		B7B0C553D3D4BC8BBC3A1BA4 /* Allow local HTTP (Debug only) */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"$(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)",
+			);
+			name = "Allow local HTTP (Debug only)";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)",
+				"$(DERIVED_FILE_DIR)/allow-local-http.stamp",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "plist=\"${TARGET_BUILD_DIR}/${INFOPLIST_PATH}\"\ntouch \"${DERIVED_FILE_DIR}/allow-local-http.stamp\"\n/usr/libexec/PlistBuddy -c \"Delete :NSAppTransportSecurity\" \"$plist\" 2>/dev/null || true\nif [ \"${ANEES_ALLOW_LOCAL_HTTP:-NO}\" != \"YES\" ]; then\n    echo \"No ATS exception (${CONFIGURATION}).\"\n    exit 0\nfi\n/usr/libexec/PlistBuddy \\\n    -c \"Add :NSAppTransportSecurity dict\" \\\n    -c \"Add :NSAppTransportSecurity:NSAllowsLocalNetworking bool true\" \\\n    \"$plist\"\necho \"Added NSAllowsLocalNetworking (${CONFIGURATION}).\"\n";
+		};
+/* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		09761A1FF4950573338BFD99 /* Sources */ = {
@@ -680,7 +708,7 @@
 /* Begin XCBuildConfiguration section */
 		110BFAD325F23E7F7925BECE /* Debug */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = A7ECDC9C301C27178C1C6B8F /* Secrets.xcconfig */;
+			baseConfigurationReference = 62139EB97797BA91F7BF8A14 /* Debug.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;
@@ -823,7 +851,7 @@
 		};
 		C13A81F28D0757954BC68085 /* Release */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = A7ECDC9C301C27178C1C6B8F /* Secrets.xcconfig */;
+			baseConfigurationReference = 98B7B2688CB171822902D4AC /* Release.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;

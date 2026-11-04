@@ -1,0 +1,34 @@
+// Debug configuration. Committed; holds no values of its own — only the switch.
+//
+// Cloud by default. `APP_ENV = local` in Config/Local.xcconfig (gitignored,
+// written by scripts/db-up.sh) points the build at the Supabase stack and the
+// FastAPI server running on this Mac instead.
+//
+// Hosts are stored without a scheme because xcconfig treats "//" as the start
+// of a comment. AppConfig.swift adds http for local, https otherwise.
+
+APP_ENV = cloud
+
+#include "Secrets.xcconfig"
+#include? "Local.xcconfig"
+
+// Each value Info.plist reads picks its _cloud or _local variant by APP_ENV.
+ANEES_APP_ENV = $(APP_ENV)
+
+ANEES_SUPABASE_HOST = $(ANEES_SUPABASE_HOST_$(APP_ENV))
+ANEES_SUPABASE_HOST_cloud = $(SUPABASE_HOST)
+ANEES_SUPABASE_HOST_local = $(LOCAL_DEV_HOST):54321
+
+ANEES_SUPABASE_ANON_KEY = $(ANEES_SUPABASE_ANON_KEY_$(APP_ENV))
+ANEES_SUPABASE_ANON_KEY_cloud = $(SUPABASE_ANON_KEY)
+ANEES_SUPABASE_ANON_KEY_local = $(LOCAL_SUPABASE_ANON_KEY)
+
+// Ports match supabase/config.toml ([api] port) and scripts/dev.sh (PORT).
+ANEES_API_HOST = $(ANEES_API_HOST_$(APP_ENV))
+ANEES_API_HOST_cloud = $(API_HOST)
+ANEES_API_HOST_local = $(LOCAL_DEV_HOST):8000
+
+// Adds NSAllowsLocalNetworking to the built Info.plist (see the "Allow local
+// HTTP" build phase in project.yml). Debug only — Release.xcconfig sets NO.
+// Needed in cloud mode too: the API still defaults to http://127.0.0.1:8000.
+ANEES_ALLOW_LOCAL_HTTP = YES

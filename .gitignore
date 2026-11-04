@@ -148,7 +148,10 @@ activemq-data/
 *.sage.py
 
 # Environments
+# Every .env variant holds real or local credentials; only the examples are committed.
 .env
+.env*
+!.env.example
 .envrc
 .venv
 env/
@@ -232,6 +235,8 @@ venv/
 
 # Local config — contains project keys
 ios/Config/Secrets.xcconfig
+# Local-database switch and keys for Debug builds (see ios/Config/Local.example.xcconfig)
+ios/Config/Local.xcconfig
 
 # macOS
 .DS_Store

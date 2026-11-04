@@ -26,6 +26,55 @@ docs/           Architecture decisions and phase audits
 
 ## Getting started
 
+### Run everything locally (database on your Mac)
+
+One-time install: Docker ([colima](https://github.com/abiosoft/colima) or Docker
+Desktop) and the Supabase CLI — `brew install colima supabase/tap/supabase`. The
+backend venv from the next section must exist.
+
+```bash
+./scripts/db-up.sh   # local Supabase (Postgres + Auth + REST + Studio), migrations, Arabic sample data
+./scripts/dev.sh     # the FastAPI backend, now pointed at the local database
+```
+
+Then run the app from Xcode (Debug, Simulator) and sign in as **sara@anees.test**.
+The password is in the header of `supabase/seed-local/0001_sample_data.sql`. The
+account (سارة) has two children, ليان and يوسف, with stories, quiz words,
+achievements, a week of progress, and history in all six activities, so every
+screen shows content. The AI features still call Groq with the key from
+`backend/.env`. Only the database is local.
+
+| Command | What it does |
+|---|---|
+| `./scripts/db-up.sh` | Start the stack. Data persists across restarts (Docker volume). |
+| `./scripts/db-down.sh` | Stop it and keep the data. |
+| `./scripts/db-reset.sh` | Wipe the local DB, re-run every migration and seed. |
+| `./scripts/use-env.sh local\|cloud` | Flip `APP_ENV` for the backend and iOS Debug together. |
+
+Studio (table browser) is at http://127.0.0.1:54323 and password-reset emails land
+in Mailpit at http://127.0.0.1:54324.
+
+**The switch is `APP_ENV`** (`local` or `cloud`), in two gitignored files that
+`db-up.sh` writes and never overwrites your choice in:
+
+- `backend/.env.local`: the backend layers it over `backend/.env` (the cloud
+  config, untouched). It refuses to start in `local` mode unless `SUPABASE_URL`
+  is a local address.
+- `ios/Config/Local.xcconfig`: Debug builds only. **Release builds always use the
+  cloud** and never read this file.
+
+After switching, restart the API (`./scripts/dev.sh --stop && ./scripts/dev.sh`)
+and rebuild the app.
+
+**On a real iPhone** (same Wi-Fi), set `LOCAL_DEV_HOST` in
+`ios/Config/Local.xcconfig` to the Mac's LAN address (`ipconfig getifaddr en0`)
+and rebuild. The Debug build adds `NSAllowsLocalNetworking` for plain HTTP to
+local addresses. Release builds carry no ATS exception (see the "Allow local
+HTTP" phase in `ios/project.yml`).
+
+Local sample data lives in `supabase/seed-local/`, separate from `supabase/seed/`
+(which also goes to the cloud project). Never apply `seed-local` to the cloud.
+
 ### Backend
 
 ```bash

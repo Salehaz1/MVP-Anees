@@ -2,16 +2,26 @@
 
 from __future__ import annotations
 
+import ipaddress
+import os
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
+from urllib.parse import urlsplit
 
 # backend/app/core/config.py -> the repository root. Used only as the default
 # when a path is not configured, which is the case in a checkout.
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 
+from dotenv import dotenv_values
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+AppEnv = Literal["local", "cloud"]
+
+# Overrides layered on top of `.env` when APP_ENV=local. Written by
+# scripts/db-up.sh from `supabase status`; gitignored like every .env variant.
+LOCAL_ENV_FILE = ".env.local"
 
 
 class Settings(BaseSettings):
@@ -30,6 +40,12 @@ class Settings(BaseSettings):
     )
 
     environment: Literal["development", "staging", "production"] = "development"
+
+    # Which Supabase this process talks to. Set by `get_settings()` from
+    # APP_ENV — see `resolve_app_env()`. Independent of `environment`: a local
+    # database is always development, but development can also use the cloud.
+    app_env: AppEnv = "cloud"
+
     api_v1_prefix: str = "/api/v1"
     service_name: str = "anees-api"
 
@@ -174,11 +190,71 @@ class Settings(BaseSettings):
         return sorted(name for name, value in required.items() if not value)
 
 
+def resolve_app_env() -> AppEnv:
+    """The single switch between the local and the cloud database.
+
+    Read from, in order: the process environment, ``.env.local``, ``.env``.
+    Absent everywhere means ``cloud`` — so a deployment, which sets no APP_ENV
+    and has no ``.env.local``, behaves exactly as it did before the switch
+    existed.
+    """
+    for source in (os.environ, dotenv_values(LOCAL_ENV_FILE), dotenv_values(".env")):
+        value = (source.get("APP_ENV") or "").strip().lower()
+        if value:
+            if value not in ("local", "cloud"):
+                raise ValueError(f"APP_ENV must be 'local' or 'cloud', got {value!r}")
+            return value  # type: ignore[return-value]
+    return "cloud"
+
+
+def _is_local_host(host: str) -> bool:
+    if host in ("localhost", "host.docker.internal") or host.endswith(".local"):
+        return True
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError:
+        return False
+    return address.is_loopback or address.is_private
+
+
+def _assert_points_at_local(settings: Settings) -> None:
+    """Refuses to start a local-mode process that would reach the cloud.
+
+    `.env.local` is layered over `.env`, which holds the cloud project. If the
+    overrides are missing — the file was deleted, or a key was left out — the
+    cloud values would silently show through, and local sample data and test
+    accounts would be written to the real project. Checked on the final
+    resolved values, so a stray exported SUPABASE_URL is caught too.
+    """
+    host = urlsplit(settings.supabase_url).hostname or ""
+    problems = []
+    if not _is_local_host(host):
+        problems.append(f"SUPABASE_URL points at {host!r}, not a local address")
+    if not settings.supabase_anon_key or not settings.supabase_service_role_key:
+        problems.append("SUPABASE_ANON_KEY / SUPABASE_SERVICE_ROLE_KEY are not set")
+    if problems:
+        raise RuntimeError(
+            "APP_ENV=local but the configuration does not point at the local "
+            "database: " + "; ".join(problems) + ". Run ./scripts/db-up.sh to "
+            f"(re)write backend/{LOCAL_ENV_FILE}, or set APP_ENV=cloud."
+        )
+
+
 @lru_cache
 def get_settings() -> Settings:
     """Cached settings instance.
 
-    Cached so the ``.env`` file is read once per process. Tests clear it with
+    Cached so the ``.env`` files are read once per process. Tests clear it with
     ``get_settings.cache_clear()``.
+
+    ``APP_ENV=local`` layers ``.env.local`` over ``.env``: the Supabase values
+    come from the local stack, everything else (the Groq key, model choice) is
+    shared. ``Settings()`` constructed directly — as the tests do — reads only
+    ``.env`` and is unaffected by the switch.
     """
-    return Settings()
+    app_env = resolve_app_env()
+    if app_env == "local":
+        settings = Settings(_env_file=(".env", LOCAL_ENV_FILE), app_env="local")
+        _assert_points_at_local(settings)
+        return settings
+    return Settings(app_env="cloud")

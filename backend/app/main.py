@@ -141,8 +141,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             )
 
         logger.info(
-            "anees-api ready (environment=%s, prefix=%s)",
+            "anees-api ready (environment=%s, app_env=%s, supabase=%s, prefix=%s)",
             settings.environment,
+            settings.app_env,
+            settings.supabase_url,
             settings.api_v1_prefix,
         )
         yield

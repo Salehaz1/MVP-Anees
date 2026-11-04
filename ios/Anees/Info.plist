@@ -3,7 +3,9 @@
 <plist version="1.0">
 <dict>
 	<key>API_HOST</key>
-	<string>$(API_HOST)</string>
+	<string>$(ANEES_API_HOST)</string>
+	<key>APP_ENV</key>
+	<string>$(ANEES_APP_ENV)</string>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>ar</string>
 	<key>CFBundleDisplayName</key>
@@ -26,11 +28,6 @@
 	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
-	<key>NSAppTransportSecurity</key>
-	<dict>
-		<key>NSAllowsLocalNetworking</key>
-		<true/>
-	</dict>
 	<key>NSCameraUsageDescription</key>
 	<string>يستخدم أنيس الكاميرا لتصوير الحرف الذي كتبته وتقييم خطك. لا يتم حفظ الصورة.</string>
 	<key>NSMicrophoneUsageDescription</key>
@@ -38,9 +35,9 @@
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>يستخدم أنيس صورك لاختيار صورة الحرف الذي كتبته وتقييم خطك. لا يتم حفظ الصورة.</string>
 	<key>SUPABASE_ANON_KEY</key>
-	<string>$(SUPABASE_ANON_KEY)</string>
+	<string>$(ANEES_SUPABASE_ANON_KEY)</string>
 	<key>SUPABASE_HOST</key>
-	<string>$(SUPABASE_HOST)</string>
+	<string>$(ANEES_SUPABASE_HOST)</string>
 	<key>UILaunchScreen</key>
 	<dict/>
 	<key>UISupportedInterfaceOrientations</key>

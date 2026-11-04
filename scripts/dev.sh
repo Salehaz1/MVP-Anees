@@ -92,8 +92,25 @@ if [ ! -x .venv/bin/python ]; then
     exit 1
 fi
 
-if [ ! -f .env ]; then
-    echo "No backend/.env. Copy .env.example and fill in the keys."
+if [ ! -f .env ] && [ ! -f .env.local ]; then
+    echo "No backend/.env or backend/.env.local."
+    echo "  Local database:  ./scripts/db-up.sh   (writes backend/.env.local)"
+    echo "  Cloud database:  cp backend/.env.example backend/.env and fill in the keys"
+    exit 1
+fi
+
+# Which database the server is about to use — the same resolution as
+# app/core/config.py: environment, then .env.local, then .env, else cloud.
+app_env="${APP_ENV:-}"
+for file in .env.local .env; do
+    if [ -z "$app_env" ] && [ -f "$file" ]; then
+        app_env="$(sed -nE 's/^[[:space:]]*APP_ENV[[:space:]]*=[[:space:]]*([A-Za-z]+).*/\1/p' "$file" | tail -1)"
+    fi
+done
+app_env="${app_env:-cloud}"
+if [ "$app_env" = "local" ] && ! curl -s -m 2 http://127.0.0.1:54321/auth/v1/health >/dev/null 2>&1; then
+    echo "APP_ENV=local but local Supabase is not answering on :54321."
+    echo "Start it first: ./scripts/db-up.sh"
     exit 1
 fi
 
@@ -113,7 +130,7 @@ if [ "$want_ml" = true ]; then
     echo "Loading the ML models — first run downloads ~360 MB."
 fi
 
-echo "Starting the backend on :$PORT..."
+echo "Starting the backend on :$PORT (APP_ENV=$app_env)..."
 env $extra nohup .venv/bin/python -m uvicorn app.main:app \
     --host 0.0.0.0 --port "$PORT" > "$LOG" 2>&1 &
 

@@ -1,0 +1,16 @@
+// Template for Config/Local.xcconfig (gitignored). You normally do not copy
+// this by hand: ./scripts/db-up.sh writes Local.xcconfig from `supabase status`
+// and keeps the two values you choose below.
+//
+// Read by Debug builds only (Config/Debug.xcconfig). Release never includes it.
+
+// The switch: local = Supabase + FastAPI on this Mac, cloud = Secrets.xcconfig.
+APP_ENV = local
+
+// Where the Mac is, as the app sees it.
+//   Simulator:  127.0.0.1 (it shares the Mac's network)
+//   iPhone:     the Mac's LAN address, e.g. 192.168.1.12 — ipconfig getifaddr en0
+LOCAL_DEV_HOST = 127.0.0.1
+
+// The local stack's publishable key, from `supabase status` (PUBLISHABLE_KEY).
+LOCAL_SUPABASE_ANON_KEY = sb_publishable_xxxxxxxxxxxxxxxxxxxxxxxx

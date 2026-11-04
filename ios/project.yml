@@ -8,11 +8,15 @@ options:
     # branching throughout the app.
     iOS: "17.0"
 
-# Supabase host and publishable key come from Config/Secrets.xcconfig, which is
+# Cloud host and publishable key come from Config/Secrets.xcconfig, which is
 # gitignored. Copy Config/Secrets.example.xcconfig to create it.
+#
+# Debug.xcconfig adds the local-database switch (APP_ENV in the gitignored
+# Config/Local.xcconfig, written by scripts/db-up.sh). Release.xcconfig is
+# always the cloud and never reads Local.xcconfig.
 configFiles:
-  Debug: Config/Secrets.xcconfig
-  Release: Config/Secrets.xcconfig
+  Debug: Config/Debug.xcconfig
+  Release: Config/Release.xcconfig
 
 settings:
   base:
@@ -37,10 +41,13 @@ targets:
         CFBundleDevelopmentRegion: ar
         CFBundleLocalizations:
           - ar
-        # Injected from Config/Secrets.xcconfig at build time.
-        SUPABASE_HOST: $(SUPABASE_HOST)
-        SUPABASE_ANON_KEY: $(SUPABASE_ANON_KEY)
-        API_HOST: $(API_HOST)
+        # Resolved by Config/Debug.xcconfig or Config/Release.xcconfig — the
+        # cloud values from Secrets.xcconfig, or in Debug with APP_ENV = local,
+        # the stack on this Mac. AppConfig.swift reads these keys.
+        SUPABASE_HOST: $(ANEES_SUPABASE_HOST)
+        SUPABASE_ANON_KEY: $(ANEES_SUPABASE_ANON_KEY)
+        API_HOST: $(ANEES_API_HOST)
+        APP_ENV: $(ANEES_APP_ENV)
         # Marketing version and build number. CURRENT_PROJECT_VERSION must
         # increase for every TestFlight upload — App Store Connect rejects a
         # build number it has already seen, and the rejection arrives after the
@@ -60,11 +67,9 @@ targets:
         # app that opens the library at all.
         NSPhotoLibraryUsageDescription: >-
           يستخدم أنيس صورك لاختيار صورة الحرف الذي كتبته وتقييم خطك. لا يتم حفظ الصورة.
-        # Local development talks to uvicorn over plain HTTP on loopback, which
-        # ATS blocks by default. Scoped to localhost only — every other host
-        # still requires HTTPS, so this cannot weaken the shipped app.
-        NSAppTransportSecurity:
-          NSAllowsLocalNetworking: true
+        # No NSAppTransportSecurity here: this file is what Release ships. The
+        # plain-HTTP exception local development needs is added to the *built*
+        # Info.plist by the Debug-only "Allow local HTTP" phase below.
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
     settings:
@@ -82,6 +87,44 @@ targets:
         # report readable rather than a list of addresses.
         DEBUG_INFORMATION_FORMAT: dwarf-with-dsym
         ENABLE_USER_SCRIPT_SANDBOXING: YES
+    postBuildScripts:
+      # Local development talks to uvicorn and the local Supabase stack over
+      # plain HTTP — on loopback in the Simulator, on the Mac's LAN address from
+      # an iPhone — which App Transport Security blocks by default.
+      #
+      # NSAllowsLocalNetworking exempts only loopback, LAN, and .local hosts;
+      # every other host still requires HTTPS. It is added to the built
+      # Info.plist rather than written in the source one, and only when the
+      # configuration sets ANEES_ALLOW_LOCAL_HTTP = YES (Config/Debug.xcconfig).
+      # Release sets NO, so an archive carries no ATS exception at all.
+      #
+      # Opt-in rather than strip-on-Release: if this phase ever fails to run,
+      # the failure is a Debug build that cannot reach localhost — loud — not a
+      # Release build that silently ships the exception.
+      #
+      # Info.plist is both input and output (edited in place, which the script
+      # sandbox requires to be declared). The stamp is a second output because
+      # Xcode rejects a task whose only output is a file it mutates.
+      - name: Allow local HTTP (Debug only)
+        basedOnDependencyAnalysis: false
+        inputFiles:
+          - $(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)
+        outputFiles:
+          - $(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)
+          - $(DERIVED_FILE_DIR)/allow-local-http.stamp
+        script: |
+          plist="${TARGET_BUILD_DIR}/${INFOPLIST_PATH}"
+          touch "${DERIVED_FILE_DIR}/allow-local-http.stamp"
+          /usr/libexec/PlistBuddy -c "Delete :NSAppTransportSecurity" "$plist" 2>/dev/null || true
+          if [ "${ANEES_ALLOW_LOCAL_HTTP:-NO}" != "YES" ]; then
+              echo "No ATS exception (${CONFIGURATION})."
+              exit 0
+          fi
+          /usr/libexec/PlistBuddy \
+              -c "Add :NSAppTransportSecurity dict" \
+              -c "Add :NSAppTransportSecurity:NSAllowsLocalNetworking bool true" \
+              "$plist"
+          echo "Added NSAllowsLocalNetworking (${CONFIGURATION})."
 
   AneesTests:
     type: bundle.unit-test
