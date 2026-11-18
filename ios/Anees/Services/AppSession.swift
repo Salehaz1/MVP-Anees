@@ -50,6 +50,11 @@ final class AppSession: ObservableObject {
         }
     )
 
+    /// What the family's plan allows — features, the active-children limit,
+    /// who is paused — from `GET /subscription` and `GET /plans`. Screens read
+    /// it to draw locks; the server enforces the same rules on every request.
+    private(set) lazy var entitlements = EntitlementStore(api: api)
+
     /// Signs out after the backend rejects the session.
     ///
     /// Guarded so several in-flight requests failing at once produce one sign
@@ -124,6 +129,7 @@ final class AppSession: ObservableObject {
         session = nil
         parent = nil
         children = []
+        entitlements.clear()
         phase = .unauthenticated
     }
 
@@ -133,6 +139,9 @@ final class AppSession: ObservableObject {
         guard let parentId = parent?.id else { throw AuthError.sessionExpired }
         let child = try await auth.createChild(draft, parentId: parentId)
         children.append(child)
+        // The database may have created them paused (the family was at its
+        // limit); the server's answer says which.
+        await entitlements.refresh()
         phase = .active(child)
     }
 
@@ -186,5 +195,6 @@ final class AppSession: ObservableObject {
             children = []
         }
         phase = children.isEmpty ? .needsChildProfile : .selectingChild
+        Task { await entitlements.refresh() }
     }
 }

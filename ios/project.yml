@@ -131,6 +131,13 @@ targets:
     platform: iOS
     sources:
       - path: AneesTests
+      # Debug-only StoreKit configuration, for SKTestSession in the tests.
+      # In the test bundle only; the app target never includes it.
+      - path: StoreKit/Anees.storekit
+        buildPhase: resources
+      # The server and the app word free quotas from this one list.
+      - path: ../scripts/fixtures/quota-wording.json
+        buildPhase: resources
     dependencies:
       - target: Anees
     settings:
@@ -159,6 +166,10 @@ schemes:
         - AneesUITests
     run:
       config: Debug
+      # Purchases from Xcode's Run action go to the local StoreKit test
+      # environment (StoreKit/Anees.storekit), never to the App Store. Run
+      # only: archives and Release builds have no StoreKit configuration.
+      storeKitConfiguration: StoreKit/Anees.storekit
       # Running from Xcode against a stopped backend is the single most common
       # way to see "تعذّر الاتصال", which reads as a network fault and is not
       # one — the Simulator reaches 127.0.0.1:8000 fine, verified in Simulator

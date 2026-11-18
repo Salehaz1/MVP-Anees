@@ -45,29 +45,29 @@ actor AneesAPI {
 
     // MARK: - مصحح الكتابة
 
-    func checkWriting(childId: String, text: String) async throws -> WritingCheck {
+    func checkWriting(childId: String, text: String, idempotencyKey: String? = nil) async throws -> WritingCheck {
         try await post("writing/check", body: [
             "child_id": childId,
             "text": text,
-        ])
+        ], idempotencyKey: idempotencyKey)
     }
 
     // MARK: - رفيق القراءة
 
     func generatePassage(
-        childId: String, topic: String? = nil, level: String? = nil
+        childId: String, topic: String? = nil, level: String? = nil, idempotencyKey: String? = nil
     ) async throws -> ReadingPassage {
         var body: [String: String] = ["child_id": childId]
         body["topic"] = topic
         body["level"] = level
-        return try await post("reading/generate", body: body)
+        return try await post("reading/generate", body: body, idempotencyKey: idempotencyKey)
     }
 
-    func readingQuestions(childId: String, storyId: String) async throws -> ReadingQuestions {
+    func readingQuestions(childId: String, storyId: String, idempotencyKey: String? = nil) async throws -> ReadingQuestions {
         try await post("reading/questions", body: [
             "child_id": childId,
             "story_id": storyId,
-        ])
+        ], idempotencyKey: idempotencyKey)
     }
 
     func completeReading(
@@ -85,13 +85,14 @@ actor AneesAPI {
     func storyCharacters() async throws -> [String] { try await get("stories/characters") }
 
     func createStory(
-        childId: String, topic: String, character: String, level: String? = nil
+        childId: String, topic: String, character: String, level: String? = nil,
+        idempotencyKey: String? = nil
     ) async throws -> Story {
         var body: [String: String] = [
             "child_id": childId, "topic": topic, "character": character,
         ]
         body["level"] = level
-        return try await post("stories", body: body)
+        return try await post("stories", body: body, idempotencyKey: idempotencyKey)
     }
 
     func library(childId: String, favoritesOnly: Bool = false) async throws -> [Story] {
@@ -111,10 +112,10 @@ actor AneesAPI {
 
     // MARK: - لعبة الكلمات
 
-    func startGame(childId: String, questionCount: Int = 10) async throws -> GameSession {
+    func startGame(childId: String, questionCount: Int = 10, idempotencyKey: String? = nil) async throws -> GameSession {
         try await post("game/start", body: GameStartBody(
             childId: childId, questionCount: questionCount
-        ))
+        ), idempotencyKey: idempotencyKey)
     }
 
     func answerGame(
@@ -147,13 +148,13 @@ actor AneesAPI {
     }
 
     func evaluatePronunciation(
-        childId: String, targetLetter: String, wav: Data
+        childId: String, targetLetter: String, wav: Data, idempotencyKey: String? = nil
     ) async throws -> PronunciationResult {
         try await upload(
             "pronunciation/evaluate",
             fields: ["child_id": childId, "target_letter": targetLetter],
             fileField: "audio", filename: "recording.wav",
-            mimeType: "audio/wav", data: wav
+            mimeType: "audio/wav", data: wav, idempotencyKey: idempotencyKey
         )
     }
 
@@ -197,13 +198,13 @@ actor AneesAPI {
     }
 
     func evaluateHandwriting(
-        childId: String, targetLetter: String, jpeg: Data
+        childId: String, targetLetter: String, jpeg: Data, idempotencyKey: String? = nil
     ) async throws -> HandwritingResult {
         try await upload(
             "handwriting/evaluate",
             fields: ["child_id": childId, "target_letter": targetLetter],
             fileField: "image", filename: "letter.jpg",
-            mimeType: "image/jpeg", data: jpeg
+            mimeType: "image/jpeg", data: jpeg, idempotencyKey: idempotencyKey
         )
     }
 }

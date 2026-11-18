@@ -14,6 +14,8 @@ import SwiftUI
 /// `Features/Home/Orbit`.
 struct HomeView: View {
     @EnvironmentObject private var session: AppSession
+    @EnvironmentObject private var entitlements: EntitlementStore
+    @EnvironmentObject private var store: StoreService
     let child: Child
 
     @State private var tab: AppTab = .home
@@ -28,8 +30,12 @@ struct HomeView: View {
             AppTabBar(selection: $tab)
         }
         .background(AppColors.background)
+        // Locked activities wear a lock on the orbit; tapping one opens the
+        // child-facing locked screen (ActivityDestination).
+        .environment(\.lockedModules, entitlements.lockedModules(for: child.id))
         .task {
             await session.refreshActiveChild()
+            await entitlements.refresh()
         }
         .sheet(item: $openModule, onDismiss: {
             // Activities change streaks, points, and level progress. Refresh on
@@ -40,6 +46,8 @@ struct HomeView: View {
             ActivityDestination(module: module, api: session.api, childId: child.id)
                 .timed(as: module, api: session.api, childId: child.id)
                 .environmentObject(session)
+                .environmentObject(entitlements)
+                .environmentObject(store)
         }
     }
 
@@ -210,11 +218,14 @@ struct HomeView: View {
 }
 
 #Preview {
-    HomeView(child: Child(
+    let session = AppSession(auth: MockAuthService())
+    return HomeView(child: Child(
         id: "c", parentId: "p", name: "ليان", age: 8,
         avatar: .cat, level: .intermediate,
         points: 320, streakDays: 7, levelProgress: 0.65
     ))
-    .environmentObject(AppSession(auth: MockAuthService()))
+    .environmentObject(session)
+    .environmentObject(session.entitlements)
+    .environmentObject(StoreService())
     .aneesRightToLeft()
 }

@@ -19,6 +19,8 @@ final class HandwritingViewModel: ActivityViewModel {
 
     private let api: AneesAPI
     private let childId: String
+    /// One Idempotency-Key per photo and letter, kept across retries.
+    private let evaluateKey = ActionKey()
 
     init(api: AneesAPI, childId: String) {
         self.api = api
@@ -52,9 +54,9 @@ final class HandwritingViewModel: ActivityViewModel {
         selectedLetter = letter
         result = .loading
 
-        let scored = await attempt {
+        let scored = await metered(evaluateKey, fingerprint: "\(letter)|\(jpeg.actionFingerprint)") { key in
             try await api.evaluateHandwriting(
-                childId: childId, targetLetter: letter, jpeg: jpeg
+                childId: childId, targetLetter: letter, jpeg: jpeg, idempotencyKey: key
             )
         }
         switch scored {

@@ -297,6 +297,14 @@ struct ChildProgress: Decodable, Sendable {
     let commonErrors: [CommonError]
     let achievementsEarned: Int
     let totalMinutes: Int
+    /// Dashboard sections the family's plan does not include
+    /// (dashboard_ai_summary, dashboard_advanced, weekly_report). The server
+    /// withholds their data; the screen draws them locked.
+    var lockedFeatures: [String]? = nil
+
+    func isLocked(_ feature: String) -> Bool {
+        lockedFeatures?.contains(feature) ?? false
+    }
 }
 
 

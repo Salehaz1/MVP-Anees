@@ -1577,24 +1577,28 @@ expect("every state but ready has something to say",
 expectEqual("ready speaks through its sentences", InsightCard.ready(strengths: ["أ"], practice: []).message, nil)
 
 section("لوحة التقدم · the parent gate")
-let sum = ParentGate(first: 27, second: 48)
-expectEqual("the answer", sum.answer, 75)
-expect("accepts the answer", sum.accepts("75"))
-expect("accepts it with spaces", sum.accepts(" 75 "))
-expect("accepts Arabic-Indic digits", sum.accepts("٧٥"))
-expect("accepts Persian digits", sum.accepts("۷۵"))
-expect("rejects a wrong answer", !sum.accepts("74"))
-expect("rejects nothing", !sum.accepts("") && !sum.accepts("   "))
-expect("rejects an answer with anything else in it", !sum.accepts("75a") && !sum.accepts("7.5"))
-expect("the sum is isolated so it cannot be reordered", sum.question.contains("\u{2066}27 + 48\u{2069}"))
+let product = ParentGate(first: 6, second: 7)
+expectEqual("the answer is the product", product.answer, 42)
+expectEqual("the question is in words", product.question, "كم يساوي ستة في سبعة؟")
+expect("no digits in the question", product.question.rangeOfCharacter(from: .decimalDigits) == nil)
+expect("accepts the answer", product.accepts("42"))
+expect("accepts it with spaces", product.accepts(" 42 "))
+expect("accepts Arabic-Indic digits", product.accepts("٤٢"))
+expect("accepts Persian digits", product.accepts("۴۲"))
+expect("rejects the sum", !product.accepts("13"))
+expect("rejects a wrong answer", !product.accepts("41"))
+expect("rejects nothing", !product.accepts("") && !product.accepts("   "))
+expect("rejects an answer with anything else in it", !product.accepts("42a") && !product.accepts("4.2"))
 var dice = SystemRandomNumberGenerator()
 let questions = (0..<300).map { _ in ParentGate(using: &dice) }
-expect("both numbers have two digits",
-       questions.allSatisfy { (10...99).contains($0.first) && (10...99).contains($0.second) })
-expect("the ones always carry — it is never a sum a six-year-old can count",
-       questions.allSatisfy { $0.first % 10 + $0.second % 10 >= 10 })
+expect("both numbers from three to nine",
+       questions.allSatisfy { ParentGate.operands.contains($0.first) && ParentGate.operands.contains($0.second) })
+expect("every question is words only",
+       questions.allSatisfy { $0.question.rangeOfCharacter(from: .decimalDigits) == nil })
 expect("every question accepts its own answer", questions.allSatisfy { $0.accepts(String($0.answer)) })
 expect("questions vary", Set(questions.map(\.id)).count > 20)
+expect("a wrong answer brings a question with a different answer",
+       questions.allSatisfy { $0.next(using: &dice).answer != $0.answer })
 
 section("لوحة التقدم · the streak label counts the Arabic way")
 expectEqual("1", 1.streakNoun, "يوم")

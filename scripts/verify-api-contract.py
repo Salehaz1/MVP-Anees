@@ -19,12 +19,15 @@ import re
 import sys
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
-CLIENT = REPO_ROOT / "ios" / "Anees" / "Services" / "API" / "AneesAPI.swift"
+# Every file of the client: endpoint groups live in their own files
+# (AneesAPISubscription.swift, …), all extending the same actor.
+CLIENT_DIR = REPO_ROOT / "ios" / "Anees" / "Services" / "API"
 
 # Routes the client legitimately does not call. Each needs a reason.
 CLIENT_EXEMPT = {
     "/api/v1/ready": "orchestrator probe, not an app call",
     "/api/v1/auth/me": "reserved for token validation; the app trusts its session",
+    "/api/v1/apple/notifications": "called by Apple's servers, never by the app",
 }
 
 # Swift interpolation -> the OpenAPI parameter it stands in for.
@@ -36,7 +39,7 @@ INTERPOLATION = {
 
 
 def swift_paths() -> set[str]:
-    source = CLIENT.read_text()
+    source = "\n".join(p.read_text() for p in sorted(CLIENT_DIR.glob("*.swift")))
     found: set[str] = set()
 
     for match in re.finditer(

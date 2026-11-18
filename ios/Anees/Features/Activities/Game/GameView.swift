@@ -38,6 +38,8 @@ final class GameViewModel: ActivityViewModel {
 
     private let api: AneesAPI
     private let childId: String
+    /// One Idempotency-Key per round started, kept across retries.
+    private let roundKey = ActionKey()
     private var startedAt: Date?
 
     init(api: AneesAPI, childId: String) {
@@ -65,8 +67,16 @@ final class GameViewModel: ActivityViewModel {
         actionFailure = nil
         awaitingCompletion = false
 
-        let result = await attempt {
-            try await api.startGame(childId: childId, questionCount: 10)
+        var result = await metered(roundKey, fingerprint: "round") { key in
+            try await api.startGame(childId: childId, questionCount: 10, idempotencyKey: key)
+        }
+        // A round's options are not stored, so the server cannot replay a
+        // round whose response was lost; it says so, and a fresh round is
+        // started instead (ActionKey has already moved to a new key).
+        if case .failure(let failure) = result, failure.code == "already_processed" {
+            result = await metered(roundKey, fingerprint: "round") { key in
+                try await api.startGame(childId: childId, questionCount: 10, idempotencyKey: key)
+            }
         }
         switch result {
         case .success(let started):
