@@ -205,7 +205,9 @@ class ProgressService:
         await self.context.supabase.request(
             "POST",
             "rpc/add_child_time",
-            token=self.context.user.token,
+            # Service role: the database no longer lets a parent's token
+            # call this (0010). Ownership was checked above.
+            token=self.context.service_token,
             json={
                 "target_child": child_id,
                 "kind": kind.value,

@@ -363,6 +363,17 @@ class GameService:
         await self._write_cache(row)
         return row
 
+    async def session_child(self, session_id: str) -> str:
+        """The child a round belongs to — RLS already limits this to the
+        caller's own rounds — so answering and finishing can check the child
+        is still active."""
+        rows = await self.context.db.select(
+            "game_sessions", columns="child_id", filters={"id": f"eq.{session_id}"}, limit=1
+        )
+        if not rows:
+            raise NotFoundError("لم نجد هذه الجولة")
+        return rows[0]["child_id"]
+
     # -- Answering -----------------------------------------------------------
 
     async def answer(
@@ -550,7 +561,9 @@ class GameService:
             await self.context.supabase.request(
                 "POST",
                 "rpc/touch_child_activity",
-                token=self.context.user.token,
+                # Service role: the database no longer lets a parent's token
+                # call this (0010). Ownership was checked above.
+                token=self.context.service_token,
                 json={
                     "target_child": child_id,
                     "kind": ActivityKind.GAME.value,

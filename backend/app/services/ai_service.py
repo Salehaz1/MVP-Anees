@@ -24,6 +24,7 @@ failure.
 from __future__ import annotations
 
 import asyncio
+from contextvars import ContextVar
 import json
 import logging
 import re
@@ -37,6 +38,11 @@ from app.ai.provider import CompletionRequest, CompletionResponse, LLMProvider
 from app.core.errors import AIUnavailableError, RateLimitError, ValidationError
 from app.core.ratelimit import TokenBucketLimiter
 from app.safety import SafetyVerdict, check_child_input, check_model_output
+
+# Collects every successful model call made while it is set. The credit service
+# sets it around a metered operation and writes ai_usage_logs from it, so this
+# module never needs to know about plans, credits or children.
+usage_recorder: ContextVar[list["AIOutcome"] | None] = ContextVar("usage_recorder", default=None)
 
 logger = logging.getLogger(__name__)
 
@@ -239,7 +245,7 @@ class AIService:
                     self._provider.complete(request, timeout=self._timeout),
                     timeout=self._timeout + 1,
                 )
-                return AIOutcome(
+                outcome = AIOutcome(
                     text=response.text,
                     model=response.model,
                     attempts=attempt,
@@ -247,6 +253,10 @@ class AIService:
                     prompt_tokens=response.prompt_tokens,
                     completion_tokens=response.completion_tokens,
                 )
+                recorder = usage_recorder.get()
+                if recorder is not None:
+                    recorder.append(outcome)
+                return outcome
             except RateLimitError:
                 raise
             except (AIUnavailableError, asyncio.TimeoutError) as exc:

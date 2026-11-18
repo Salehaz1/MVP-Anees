@@ -135,6 +135,21 @@ class ReadingService:
 
     # -- Questions -----------------------------------------------------------
 
+    async def stored_questions(self, child_id: str, story_id: str) -> list[Question]:
+        """The questions already saved for this passage, or [] if none yet.
+
+        Re-reading a passage and its questions is free; only the first
+        generation is metered, so the endpoint asks this first.
+        """
+        await self.context.owned_child(child_id)
+        await self._load_story(child_id, story_id)
+        existing = await self.context.db.select(
+            "story_questions",
+            filters={"story_id": f"eq.{story_id}"},
+            order="position.asc",
+        )
+        return [self._present(row) for row in existing]
+
     async def questions(self, child_id: str, story_id: str) -> list[Question]:
         await self.context.owned_child(child_id)
         story = await self._load_story(child_id, story_id)
@@ -320,7 +335,9 @@ class ReadingService:
             await self.context.supabase.request(
                 "POST",
                 "rpc/touch_child_activity",
-                token=self.context.user.token,
+                # Service role: the database no longer lets a parent's token
+                # call this (0010). Ownership was checked above.
+                token=self.context.service_token,
                 json={
                     "target_child": child_id,
                     "kind": ActivityKind.READING.value,

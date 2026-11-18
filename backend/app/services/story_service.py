@@ -231,6 +231,18 @@ class StoryService:
         )
         return [self._to_story(row) for row in rows]
 
+    async def stored(self, child_id: str, story_id: str) -> Story:
+        """One saved story — what a replayed create or passage request returns."""
+        await self.context.owned_child(child_id)
+        rows = await self.context.db.select(
+            "stories",
+            filters={"id": f"eq.{story_id}", "child_id": f"eq.{child_id}"},
+            limit=1,
+        )
+        if not rows:
+            raise NotFoundError("لم نجد هذه القصة")
+        return self._to_story(rows[0])
+
     async def toggle_favorite(self, child_id: str, story_id: str) -> Story:
         """Flips the favourite flag.
 
@@ -277,7 +289,9 @@ class StoryService:
             await self.context.supabase.request(
                 "POST",
                 "rpc/touch_child_activity",
-                token=self.context.user.token,
+                # Service role: the database no longer lets a parent's token
+                # call this (0010). Ownership was checked above.
+                token=self.context.service_token,
                 json={
                     "target_child": child_id,
                     "kind": ActivityKind.STORY.value,

@@ -26,6 +26,7 @@ from enum import StrEnum
 
 from pydantic import BaseModel, Field
 
+from app.core.errors import NotFoundError
 from app.models.common import ActivityKind
 from app.prompts import WRITING_SYSTEM_PROMPT
 from app.services.base import ServiceContext
@@ -158,6 +159,35 @@ class WritingService:
             errors=errors,
             score=score,
             feedback=feedback or self._fallback_feedback(len(errors)),
+            attempt_id=attempt_id,
+        )
+
+    async def replay(self, child_id: str, attempt_id: str) -> WritingCorrection:
+        """A stored attempt, as `check` returned it — for a retried request."""
+        await self.context.owned_child(child_id)
+        attempts = await self.context.db.select(
+            "writing_attempts",
+            filters={"id": f"eq.{attempt_id}", "child_id": f"eq.{child_id}"},
+            limit=1,
+        )
+        if not attempts:
+            raise NotFoundError("لم نجد هذه المحاولة")
+        attempt = attempts[0]
+        rows = await self.context.db.select(
+            "writing_errors",
+            filters={"attempt_id": f"eq.{attempt_id}"},
+            order="position.asc",
+        )
+        errors = [
+            CorrectionItem(word=r["wrong"], correction=r["correct"], explanation=r.get("explanation") or "")
+            for r in rows
+        ]
+        return WritingCorrection(
+            original_text=attempt["original_text"],
+            corrected_text=attempt.get("corrected_text") or attempt["original_text"],
+            errors=errors,
+            score=int(attempt.get("score") or 0),
+            feedback=attempt.get("overall_feedback") or self._fallback_feedback(len(errors)),
             attempt_id=attempt_id,
         )
 
@@ -392,7 +422,9 @@ class WritingService:
             await self.context.supabase.request(
                 "POST",
                 "rpc/touch_child_activity",
-                token=self.context.user.token,
+                # Service role: the database no longer lets a parent's token
+                # call this (0010). Ownership was checked above.
+                token=self.context.service_token,
                 json={
                     "target_child": child_id,
                     "kind": ActivityKind.WRITING.value,

@@ -148,6 +148,12 @@ class _Scoped:
     async def delete(self, table: str, *, filters: dict[str, str]) -> None:
         await self._rest.request("DELETE", table, token=self._token, params=filters)
 
+    async def rpc(self, function: str, payload: dict[str, Any] | None = None) -> Any:
+        """Calls a database function. Returns what it returns, decoded."""
+        return await self._rest.request(
+            "POST", f"rpc/{function}", token=self._token, json=payload or {}
+        )
+
 
 async def assert_owns_child(scoped: _Scoped, child_id: str) -> dict[str, Any]:
     """Confirms the caller owns ``child_id`` and returns the row.

@@ -17,6 +17,16 @@ from app.services.achievement_service import AchievementService
 from app.services.insight_service import InsightService, InsightStatus
 from app.services.progress_service import ProgressService
 from app.services.base import service_context
+from app.services.credit_service import Charge, FeatureGate, feature_gate
+from app.services.entitlement_service import Feature, Operation
+
+# Dashboard sections a plan may not include. Listed back to the app in
+# `locked_features` so it draws them locked instead of guessing from the plan.
+DASHBOARD_FEATURES = (
+    Feature.DASHBOARD_AI_SUMMARY,
+    Feature.DASHBOARD_ADVANCED,
+    Feature.WEEKLY_REPORT,
+)
 
 router = APIRouter(prefix="/progress", tags=["progress"])
 
@@ -92,6 +102,10 @@ class ChildProgress(AneesModel):
     common_errors: list[CommonError] = []
     achievements_earned: int = Field(ge=0)
     total_minutes: int = Field(ge=0)
+    #: Dashboard features the family's plan does not include. `common_errors`
+    #: is empty when `dashboard_advanced` is among them — withheld by the
+    #: server, not just hidden by the app.
+    locked_features: list[str] = []
 
 
 class TimeSpentRequest(ChildScopedRequest):
@@ -133,6 +147,7 @@ async def child_progress(
     request: Request,
     child_id: str,
     user: CurrentUser = Depends(current_user),
+    gate: FeatureGate = Depends(feature_gate),
 ) -> ChildProgress:
     """Every dashboard figure in one response.
 
@@ -142,6 +157,10 @@ async def child_progress(
     """
     service = ProgressService(service_context(request, user))
     data = await service.child_progress(child_id)
+    # Readable for a paused child too: only the plan decides what is shown.
+    plan = await gate.entitlements.current()
+    locked = [str(f) for f in DASHBOARD_FEATURES if not plan.includes(f)]
+    errors = [] if str(Feature.DASHBOARD_ADVANCED) in locked else data.common_errors
 
     return ChildProgress(
         child_id=data.child_id,
@@ -170,9 +189,10 @@ async def child_progress(
             )
             for item in data.weekly_activity
         ],
-        common_errors=[CommonError(**item) for item in data.common_errors],
+        common_errors=[CommonError(**item) for item in errors],
         achievements_earned=data.achievements_earned,
         total_minutes=data.total_minutes,
+        locked_features=locked,
     )
 
 
@@ -214,12 +234,14 @@ async def record_time(
     request: Request,
     payload: TimeSpentRequest,
     user: CurrentUser = Depends(current_user),
+    gate: FeatureGate = Depends(feature_gate),
 ) -> TimeSpentResponse:
     """Adds measured time to one child's day.
 
     Time only: no points, no streak. Those come from finishing an activity, and
     are recorded where the activity is graded.
     """
+    await gate.entitlements.require_active_child(payload.child_id)
     service = ProgressService(service_context(request, user))
     recorded = await service.record_time(payload.child_id, payload.activity, payload.seconds)
     return TimeSpentResponse(recorded_seconds=recorded)
@@ -230,6 +252,7 @@ async def insights(
     request: Request,
     child_id: str = Query(..., min_length=1),
     user: CurrentUser = Depends(current_user),
+    gate: FeatureGate = Depends(feature_gate),
 ) -> Insights:
     """What this child is good at and what to practise next.
 
@@ -237,8 +260,16 @@ async def insights(
     and stored against the child's id. A child with too little activity gets
     `not_enough` rather than a paragraph about nothing.
     """
+    # Plus and Family only, never charged, still at most once a day per child
+    # (InsightService). Readable for a paused child: their dashboard stays open.
+    await gate.context.owned_child(child_id)
+    await gate.entitlements.require_feature(Feature.DASHBOARD_AI_SUMMARY)
     service = InsightService(service_context(request, user))
-    data = await service.insights(child_id)
+    data = await gate.metered(
+        Charge(mode="none", operation=str(Operation.DASHBOARD_SUMMARY), key=None),
+        child_id=child_id,
+        work=lambda: service.insights(child_id),
+    )
     return Insights(
         status=data.status,
         strengths=data.strengths,
@@ -248,4 +279,66 @@ async def insights(
         generated_at=data.generated_at,
         graded_attempts=data.graded_attempts,
         attempts_needed=data.attempts_needed,
+    )
+
+
+# ---------------------------------------------------------------------------
+# تقرير الأسبوع
+# ---------------------------------------------------------------------------
+
+
+class ModuleWeek(AneesModel):
+    #: reading | writing | pronunciation | handwriting | game | story
+    module: str
+    attempts: int = Field(ge=0)
+    previous_attempts: int = Field(ge=0)
+    average_score: int | None = Field(default=None, ge=0, le=100)
+    previous_average_score: int | None = Field(default=None, ge=0, le=100)
+
+
+class WeeklyReport(AneesModel):
+    """The last seven days against the seven before. Figures only — no model
+    wrote any of it."""
+
+    start: date
+    end: date
+    minutes: int = Field(ge=0)
+    previous_minutes: int = Field(ge=0)
+    active_days: int = Field(ge=0, le=7)
+    previous_active_days: int = Field(ge=0, le=7)
+    activities: int = Field(ge=0)
+    previous_activities: int = Field(ge=0)
+    points: int = Field(ge=0)
+    modules: list[ModuleWeek] = []
+    most_practised: str | None = None
+    strongest: str | None = None
+    needs_practice: str | None = None
+
+
+@router.get("/weekly-report", response_model=WeeklyReport, summary="تقرير الأسبوع")
+async def weekly_report(
+    request: Request,
+    child_id: str = Query(..., min_length=1),
+    user: CurrentUser = Depends(current_user),
+    gate: FeatureGate = Depends(feature_gate),
+) -> WeeklyReport:
+    """Plus and Family. Readable for a paused child, as the dashboard is."""
+    from app.services.weekly_report_service import WeeklyReportService
+
+    await gate.context.owned_child(child_id)
+    await gate.entitlements.require_feature(Feature.WEEKLY_REPORT)
+    data = await WeeklyReportService(service_context(request, user)).report(child_id)
+    return WeeklyReport(
+        start=data.start, end=data.end,
+        minutes=data.minutes, previous_minutes=data.previous_minutes,
+        active_days=data.active_days, previous_active_days=data.previous_active_days,
+        activities=data.activities, previous_activities=data.previous_activities,
+        points=data.points,
+        # Field by field: the service's dataclasses use slots (see _module).
+        modules=[ModuleWeek(
+            module=m.module, attempts=m.attempts, previous_attempts=m.previous_attempts,
+            average_score=m.average_score, previous_average_score=m.previous_average_score,
+        ) for m in data.modules],
+        most_practised=data.most_practised, strongest=data.strongest,
+        needs_practice=data.needs_practice,
     )

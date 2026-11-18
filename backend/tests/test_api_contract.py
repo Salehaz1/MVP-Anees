@@ -17,6 +17,11 @@ from app.main import create_app
 # by orchestrators that have no credentials.
 PUBLIC_PATHS = {"/api/v1/health", "/api/v1/ready"}
 
+# Reachable without a user token, but not public: Apple calls these, and they
+# trust only Apple's signature on the body. Tested below to refuse anything
+# unsigned.
+SIGNATURE_PATHS = {"/api/v1/apple/notifications"}
+
 
 def _operations(app) -> list[tuple[str, str]]:
     spec = app.openapi()
@@ -46,7 +51,7 @@ def test_every_non_public_route_requires_authentication(settings):
 
     with TestClient(app) as client:
         for method, path in _operations(app):
-            if path in PUBLIC_PATHS:
+            if path in PUBLIC_PATHS or path in SIGNATURE_PATHS:
                 continue
             response = _call(client, method, path, json={})
             if response.status_code != 401:
@@ -201,3 +206,16 @@ def test_story_topics_match_the_existing_generator(settings, auth_headers, prime
     assert len(topics) == 8
     assert "الصدق" in topics
     assert "الصداقة" in topics
+
+
+def test_signature_routes_refuse_unsigned_bodies(settings):
+    """No token, so the signature is the only gate: an unsigned or forged body
+    must never be processed — refused as invalid, or 503 when Apple is not
+    configured, but never a 2xx."""
+    app = create_app(settings)
+    forged = "eyJhbGciOiJub25lIn0.eyJub3RpZmljYXRpb25UeXBlIjoiU1VCU0NSSUJFRCJ9.x"
+    with TestClient(app) as client:
+        for path in SIGNATURE_PATHS:
+            for body in ({}, {"signedPayload": forged}):
+                response = client.post(path, json=body)
+                assert response.status_code in (400, 422, 503), (path, body, response.status_code)

@@ -3,6 +3,7 @@
 from fastapi import APIRouter
 
 from app.api import (
+    apple,
     auth,
     game,
     handwriting,
@@ -11,6 +12,7 @@ from app.api import (
     pronunciation,
     reading,
     stories,
+    subscription,
     writing,
 )
 
@@ -26,5 +28,7 @@ api_router.include_router(reading.router)
 api_router.include_router(stories.router)
 api_router.include_router(game.router)
 api_router.include_router(progress.router)
+api_router.include_router(subscription.router)
+api_router.include_router(apple.router)
 
 __all__ = ["api_router"]

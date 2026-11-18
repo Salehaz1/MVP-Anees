@@ -8,6 +8,8 @@ from pydantic import Field
 from app.core.security import CurrentUser, current_user
 from app.models import AneesModel, ChildScopedRequest
 from app.services.base import service_context
+from app.services.credit_service import FeatureGate, feature_gate, no_replay, ref, ref_id
+from app.services.entitlement_service import Feature, Operation
 from app.services.game_service import GameService
 
 router = APIRouter(prefix="/game", tags=["game"])
@@ -75,6 +77,7 @@ async def start(
     request: Request,
     payload: GameStartRequest,
     user: CurrentUser = Depends(current_user),
+    gate: FeatureGate = Depends(feature_gate),
 ) -> GameSession:
     """Opens a round.
 
@@ -86,7 +89,17 @@ async def start(
         request.app.state.word_bank,
         getattr(request.app.state, "curated_questions", None),
     )
-    session = await service.start(payload.child_id, payload.question_count)
+    # Metered as `word_game_round`: free for everyone, but the free plan's
+    # rolling quota counts rounds. A retried key is refused rather than
+    # opening a second round for free (the options are not stored to replay).
+    session = await gate.run(
+        child_id=payload.child_id,
+        feature=Feature.WORD_GAME,
+        operation=Operation.WORD_GAME_ROUND,
+        work=lambda: service.start(payload.child_id, payload.question_count),
+        result_ref=lambda s: ref("game_session", s.session_id),
+        replay=no_replay,
+    )
     return GameSession(
         session_id=session.session_id,
         questions=[
@@ -101,6 +114,7 @@ async def answer(
     request: Request,
     payload: GameAnswerRequest,
     user: CurrentUser = Depends(current_user),
+    gate: FeatureGate = Depends(feature_gate),
 ) -> GameAnswerResponse:
     """Grades one answer against the key stored when the round opened."""
     service = GameService(
@@ -108,6 +122,7 @@ async def answer(
         request.app.state.word_bank,
         getattr(request.app.state, "curated_questions", None),
     )
+    await gate.check(await service.session_child(payload.session_id), Feature.WORD_GAME)
     outcome = await service.answer(
         payload.session_id, payload.question_id, payload.selected
     )
@@ -123,6 +138,7 @@ async def complete(
     request: Request,
     payload: GameCompleteRequest,
     user: CurrentUser = Depends(current_user),
+    gate: FeatureGate = Depends(feature_gate),
 ) -> GameSummary:
     """Closes the round.
 
@@ -134,6 +150,7 @@ async def complete(
         request.app.state.word_bank,
         getattr(request.app.state, "curated_questions", None),
     )
+    await gate.check(await service.session_child(payload.session_id), Feature.WORD_GAME)
     summary = await service.complete(
         payload.session_id, duration_seconds=payload.duration_seconds
     )
