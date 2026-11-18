@@ -522,14 +522,14 @@ begin
 end $$;
 
 -- Measured time: adds seconds to the day, and nothing else.
+-- As the service role: since 0010 only the backend may call these functions
+-- (a parent's token is refused — checked in the next block).
 begin;
-set local role authenticated;
-select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', true);
+set local role service_role;
 
 do $$
 declare
     child uuid := 'aaaaaaaa-0000-0000-0000-000000000001';
-    other uuid := 'bbbbbbbb-0000-0000-0000-000000000002';
     before_points int; after_points int; before_streak int; after_streak int;
     secs int; mins int; done int; kinds activity_kind[];
     -- Earlier checks in this file have already put time on today's row.
@@ -569,6 +569,22 @@ begin
     assert secs = base_secs + 90 + 1800 and done = base_done + 1,
         'touch_child_activity should add an activity and no time';
 
+    raise notice 'pass  measured time is per child, capped, and earns nothing by itself';
+end $$;
+rollback;
+
+-- A parent's token reaches neither function — not for another family's child,
+-- and since 0010 not for their own either: points and time are the backend's
+-- to award.
+begin;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', true);
+
+do $$
+declare
+    child uuid := 'aaaaaaaa-0000-0000-0000-000000000001';
+    other uuid := 'bbbbbbbb-0000-0000-0000-000000000002';
+begin
     begin
         perform add_child_time(other, 'reading', 60);
         raise exception 'time was added to another parent''s child';
@@ -583,7 +599,21 @@ begin
         null;
     end;
 
-    raise notice 'pass  measured time is per child, capped, and earns nothing by itself';
+    begin
+        perform touch_child_activity(child, 'game', 1000000);
+        raise exception 'a parent awarded their own child points directly';
+    exception when insufficient_privilege then
+        null;
+    end;
+
+    begin
+        perform add_child_time(child, 'game', 600);
+        raise exception 'a parent added time to their own child directly';
+    exception when insufficient_privilege then
+        null;
+    end;
+
+    raise notice 'pass  a parent''s token cannot add points or time, even to their own child';
 end $$;
 rollback;
 
