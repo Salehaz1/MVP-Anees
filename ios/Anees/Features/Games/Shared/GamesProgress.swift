@@ -118,6 +118,14 @@ final class GamesProgress: ObservableObject {
         revision += 1
     }
 
+    /// Every games record on the device, for every child, and the haptics
+    /// preference — after the account is deleted.
+    nonisolated static func removeAllRecords(defaults: UserDefaults) {
+        for key in defaults.dictionaryRepresentation().keys where key.hasPrefix(prefix) {
+            defaults.removeObject(forKey: key)
+        }
+    }
+
     /// Clears this child's games records. Nothing in the app calls this today; it exists
     /// so a future "ابدأ من جديد" cannot be written as a loop over raw keys.
     func resetAll() {

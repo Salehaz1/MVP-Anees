@@ -226,6 +226,28 @@ final class StoreService: ObservableObject {
         return .nothingToRestore
     }
 
+    // MARK: - Account deletion
+
+    /// Whether this device's Apple account has a current Anees subscription.
+    /// A second source for the deletion warning, besides the server: a
+    /// purchase the server has not linked yet still bills.
+    func hasCurrentSubscription() async -> Bool {
+        for await result in Transaction.currentEntitlements {
+            if case .verified(let transaction) = result,
+               transaction.productType == .autoRenewable,
+               transaction.revocationDate == nil {
+                return true
+            }
+        }
+        return false
+    }
+
+    /// Forgets the deleted account's last server answer.
+    func clearAccountState() {
+        lastVerifiedState = nil
+        purchasingProductId = nil
+    }
+
     // MARK: - Refunds
 
     /// The newest transaction for a product, for the refund request sheet.

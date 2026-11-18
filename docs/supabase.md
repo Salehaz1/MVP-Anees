@@ -12,6 +12,7 @@ or service-role key, which stays with the team. Two ways to run them:
 1. `supabase/migrations/0001_initial_schema.sql` … `0006_dashboard.sql`
 2. `supabase/migrations/0007_plans_config.sql` … `0012_stale_reservations_and_apple.sql`
    — plans, subscriptions, credits, active children ([subscriptions.md](subscriptions.md))
+   then `0013_account_deletions.sql` — account deletion ([account-deletion.md](account-deletion.md))
 3. `supabase/seed/0001_achievements.sql`
 
 `supabase/seed-local/` is sample data for this Mac only — a sign-in with a

@@ -6,6 +6,7 @@ struct ChildSelectionView: View {
     @EnvironmentObject private var session: AppSession
     @State private var isAddingChild = false
     @State private var isChoosingActive = false
+    @State private var isDeletingAccount = false
     @EnvironmentObject private var entitlements: EntitlementStore
     @EnvironmentObject private var store: StoreService
 
@@ -69,6 +70,17 @@ struct ChildSelectionView: View {
                 }
                 .buttonStyle(.appTertiary)
                 .padding(.top, AppSpacing.md)
+
+                // Behind the parent gate, like every account control.
+                Button {
+                    isDeletingAccount = true
+                } label: {
+                    Label("حذف الحساب", systemImage: AppIcons.lock)
+                        .font(AppTypography.callout)
+                        .foregroundStyle(AppColors.inkSoft)
+                        .frame(maxWidth: .infinity, minHeight: AppSpacing.minTouchTarget)
+                }
+                .buttonStyle(.plain)
             }
             .padding(AppSpacing.screenMargin)
         }
@@ -82,7 +94,14 @@ struct ChildSelectionView: View {
             Task { await entitlements.refresh() }
         }) {
             ParentGatedSheet {
-                SubscriptionFlowView(api: session.api, store: store, start: .activeChildren)
+                SubscriptionFlowView(api: session.api, store: store, start: .activeChildren,
+                                     account: session.accountDeletionContext(store: store))
+            }
+        }
+        .sheet(isPresented: $isDeletingAccount) {
+            ParentGatedSheet {
+                SubscriptionFlowView(api: session.api, store: store, start: .deleteAccount,
+                                     account: session.accountDeletionContext(store: store))
             }
         }
         .task { await entitlements.refresh() }

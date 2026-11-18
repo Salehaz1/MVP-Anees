@@ -175,7 +175,8 @@ struct ParentProgressView: View {
             Task { await entitlements.refresh() }
         }) {
             ParentGatedSheet {
-                SubscriptionFlowView(api: session.api, store: store, start: subscriptionStart)
+                SubscriptionFlowView(api: session.api, store: store, start: subscriptionStart,
+                                     account: session.accountDeletionContext(store: store))
             }
         }
         .task { await entitlements.refresh() }

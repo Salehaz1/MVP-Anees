@@ -3,6 +3,7 @@
 from fastapi import APIRouter
 
 from app.api import (
+    account,
     apple,
     auth,
     game,
@@ -30,5 +31,6 @@ api_router.include_router(game.router)
 api_router.include_router(progress.router)
 api_router.include_router(subscription.router)
 api_router.include_router(apple.router)
+api_router.include_router(account.router)
 
 __all__ = ["api_router"]

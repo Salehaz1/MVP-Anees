@@ -10,11 +10,17 @@ struct SubscriptionFlowView: View {
     @StateObject private var model: SubscriptionViewModel
     @State private var path: [SubscriptionRoute] = []
     @Environment(\.dismiss) private var dismiss
+    /// Account deletion, when the presenter is signed in (always, in the app).
+    private let account: AccountDeletionContext?
 
     /// `start` opens straight onto one screen (the plans, the credits…);
     /// `period` picks the plans screen's monthly or annual prices.
-    init(api: SubscriptionAPI, store: StoreService, start: SubscriptionRoute? = nil, period: String = "monthly") {
+    init(
+        api: SubscriptionAPI, store: StoreService, start: SubscriptionRoute? = nil, period: String = "monthly",
+        account: AccountDeletionContext? = nil
+    ) {
         let model = SubscriptionViewModel(api: api, store: store)
+        self.account = account
         model.selectedPeriod = period
         _model = StateObject(wrappedValue: model)
         _path = State(initialValue: start.map { [$0] } ?? [])
@@ -22,7 +28,7 @@ struct SubscriptionFlowView: View {
 
     var body: some View {
         NavigationStack(path: $path) {
-            SubscriptionOverviewView(model: model, open: { path.append($0) })
+            SubscriptionOverviewView(model: model, canDeleteAccount: account != nil, open: { path.append($0) })
                 .navigationTitle("الاشتراك والرصيد")
                 .navigationBarTitleDisplayModeInline()
                 .toolbar {
@@ -37,6 +43,10 @@ struct SubscriptionFlowView: View {
                     case .credits: CreditsView(model: model, open: { path.append($0) })
                     case .history: CreditHistoryView(model: model)
                     case .activeChildren: ChooseActiveChildrenView(model: model)
+                    case .deleteAccount:
+                        if let account {
+                            DeleteAccountView(context: account)
+                        }
                     }
                 }
         }
@@ -55,12 +65,14 @@ enum SubscriptionRoute: Hashable {
     case credits
     case history
     case activeChildren
+    case deleteAccount
 }
 
 // MARK: - Overview
 
 struct SubscriptionOverviewView: View {
     @ObservedObject var model: SubscriptionViewModel
+    var canDeleteAccount = false
     let open: (SubscriptionRoute) -> Void
 
     @State private var isShowingManage = false
@@ -84,6 +96,10 @@ struct SubscriptionOverviewView: View {
                     ActivityError(failure: failure) { Task { await model.loadOverview() } }
                 default:
                     ActivityLoading(message: "نجهّز تفاصيل اشتراكك…")
+                }
+
+                if canDeleteAccount {
+                    accountCard
                 }
 
                 LegalFooter()
@@ -233,6 +249,31 @@ struct SubscriptionOverviewView: View {
                     .buttonStyle(.appSecondary)
                     .padding(.top, AppSpacing.xs)
             }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .appCard(padding: AppSpacing.md)
+    }
+
+    // MARK: Account
+
+    /// Outside the plan's loading states on purpose: deleting the account
+    /// must stay reachable when the subscription cannot be loaded.
+    private var accountCard: some View {
+        VStack(alignment: .leading, spacing: AppSpacing.sm) {
+            Text("الحساب")
+                .font(AppTypography.bodyEmphasis)
+                .foregroundStyle(AppColors.ink)
+            Text("حذف الحساب يحذف بيانات أسرتك كلها من أنيس نهائيًا.")
+                .font(AppTypography.caption)
+                .foregroundStyle(AppColors.inkSoft)
+                .fixedSize(horizontal: false, vertical: true)
+            Button {
+                open(.deleteAccount)
+            } label: {
+                Label("حذف الحساب", systemImage: "trash")
+                    .foregroundStyle(AppColors.error)
+            }
+            .buttonStyle(.appTertiary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .appCard(padding: AppSpacing.md)

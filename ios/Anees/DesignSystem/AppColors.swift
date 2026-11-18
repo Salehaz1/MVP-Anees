@@ -92,6 +92,8 @@ enum AppColors {
     /// Anees are never rendered in alarm red.
     static let error = Color(hex: 0xD9534F)
     static let errorSoft = Color(hex: 0xFAE3E2)
+    /// Pressed state of a destructive button (حذف الحساب).
+    static let errorDeep = Color(hex: 0xB8433F)
 
     // MARK: - Learning module palettes
     //

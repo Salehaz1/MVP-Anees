@@ -128,6 +128,15 @@ final class AudioRecorder: NSObject, ObservableObject {
         return try? Data(contentsOf: url)
     }
 
+    /// Any `anees-*.wav` a crash or a killed app left behind — after the
+    /// account is deleted, nothing of a child's voice may remain.
+    nonisolated static func removeLeftoverRecordings(in directory: URL) {
+        let files = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
+        for file in files where file.lastPathComponent.hasPrefix("anees-") && file.pathExtension == "wav" {
+            try? FileManager.default.removeItem(at: file)
+        }
+    }
+
     func reset() {
         if let url { try? FileManager.default.removeItem(at: url) }
         url = nil

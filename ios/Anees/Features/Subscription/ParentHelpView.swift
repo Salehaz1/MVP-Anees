@@ -77,7 +77,8 @@ struct ParentHelpView: View {
             Task { await entitlements.refresh() }
         }) {
             ParentGatedSheet {
-                SubscriptionFlowView(api: session.api, store: store, start: block.parentDestination)
+                SubscriptionFlowView(api: session.api, store: store, start: block.parentDestination,
+                                     account: session.accountDeletionContext(store: store))
             }
         }
     }

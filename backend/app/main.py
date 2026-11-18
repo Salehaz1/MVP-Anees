@@ -31,6 +31,7 @@ from app.ml.handwriting import HandwritingModel
 from app.ml.retrieval import SearchMode, StoryRetriever
 from app.services.game_service import CuratedQuestionBank, WordBank
 from app.ml.pronunciation import PronunciationModel
+from app.services.account_service import SupabaseAuthAdmin
 from app.services.ai_service import AIService
 
 logging.basicConfig(
@@ -53,6 +54,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     async with httpx.AsyncClient(timeout=30.0) as client:
         app.state.http = client
         app.state.supabase = SupabaseREST(settings, client)
+        app.state.auth_admin = SupabaseAuthAdmin(settings, client)
 
         # Every AI call in the app goes through this one object. Which provider
         # sits behind it is decided here and nowhere else, satisfying the spec's
