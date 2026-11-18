@@ -8,6 +8,8 @@ from pydantic import Field
 from app.core.security import CurrentUser, current_user
 from app.models import AneesModel, ChildScopedRequest
 from app.services.base import service_context
+from app.services.credit_service import FeatureGate, feature_gate, no_replay, ref, ref_id
+from app.services.entitlement_service import Feature, Operation
 from app.services.writing_service import WritingService
 
 router = APIRouter(prefix="/writing", tags=["writing"])
@@ -56,6 +58,7 @@ async def check_writing(
     request: Request,
     payload: WritingCheckRequest,
     user: CurrentUser = Depends(current_user),
+    gate: FeatureGate = Depends(feature_gate),
 ) -> WritingCheckResponse:
     """Corrects a child's sentence and records the attempt.
 
@@ -63,7 +66,14 @@ async def check_writing(
     happens — it arrives from the client and is untrusted.
     """
     service = WritingService(service_context(request, user))
-    result = await service.check(payload.child_id, payload.text)
+    result = await gate.run(
+        child_id=payload.child_id,
+        feature=Feature.WRITING_CORRECTION,
+        operation=Operation.WRITING_CORRECTION,
+        work=lambda: service.check(payload.child_id, payload.text),
+        result_ref=lambda r: ref("writing_attempt", r.attempt_id),
+        replay=lambda r: service.replay(payload.child_id, ref_id(r, "writing_attempt")),
+    )
 
     return WritingCheckResponse(
         original_text=result.original_text,

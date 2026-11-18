@@ -18,7 +18,7 @@ from typing import Protocol, runtime_checkable
 
 import httpx
 
-from app.core.errors import AIUnavailableError, RateLimitError
+from app.core.errors import AIUnavailableError, ProviderBusyError
 
 logger = logging.getLogger(__name__)
 
@@ -102,7 +102,15 @@ class GroqProvider:
             raise AIUnavailableError() from exc
 
         if response.status_code == 429:
-            raise RateLimitError()
+            # The provider's quota, not the child's pace. `retry-after` is
+            # logged because a per-minute throttle and an exhausted daily quota
+            # look identical from here and are very different to operate.
+            logger.warning(
+                "provider throttled us (retry-after=%s): %s",
+                response.headers.get("retry-after", "?"),
+                response.text[:200],
+            )
+            raise ProviderBusyError()
         if response.status_code >= 400:
             # The body can echo the prompt, which may contain a child's writing.
             # Log the status and a short prefix, never the whole thing.

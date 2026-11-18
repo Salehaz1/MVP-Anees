@@ -133,17 +133,36 @@ fi
 echo "Starting the backend on :$PORT (APP_ENV=$app_env)..."
 env $extra nohup .venv/bin/python -m uvicorn app.main:app \
     --host 0.0.0.0 --port "$PORT" > "$LOG" 2>&1 &
+server_pid=$!
 
-for _ in $(seq 1 40); do
+# The models load before the server answers: importing Keras on torch and
+# loading wav2vec2 took ~70 s, measured. A 40 s wait reported "Failed to start"
+# while the server was still coming up — and then came up anyway, so the
+# message was wrong both ways. Wait as long as the models need, and stop early
+# only if the process actually died.
+wait_seconds=40
+[ "$want_ml" = true ] && wait_seconds=240
+for second in $(seq 1 "$wait_seconds"); do
     if serving; then
         break
+    fi
+    if ! kill -0 "$server_pid" 2>/dev/null; then
+        break
+    fi
+    if [ "$want_ml" = true ] && [ $((second % 15)) -eq 0 ]; then
+        echo "  still loading the models (${second}s)..."
     fi
     sleep 1
 done
 
 if ! serving; then
-    echo "Failed to start. Last lines of $LOG:"
-    tail -20 "$LOG"
+    if kill -0 "$server_pid" 2>/dev/null; then
+        echo "Still starting after ${wait_seconds}s (it keeps going in the background)."
+        echo "Watch it: tail -f $LOG"
+    else
+        echo "Failed to start. Last lines of $LOG:"
+        tail -20 "$LOG"
+    fi
     exit 1
 fi
 

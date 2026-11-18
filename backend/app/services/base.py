@@ -16,6 +16,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from app.core.config import Settings
+from app.core.errors import UpstreamError
 from app.core.security import CurrentUser
 from app.core.supabase import SupabaseREST, _Scoped, assert_owns_child
 from app.services.ai_service import AIService
@@ -34,6 +35,26 @@ class ServiceContext:
     def db(self) -> _Scoped:
         """Database access as the calling parent, so RLS applies."""
         return self.supabase.as_user(self.user.token)
+
+    @property
+    def service_token(self) -> str:
+        """The service-role key, for the database functions only the backend
+        may call.
+
+        `touch_child_activity` (points, streak) and `add_child_time` are not
+        executable by a parent's token since migration 0010 — otherwise anyone
+        signed in could award their own child any number of points straight
+        through PostgREST. Every caller must have confirmed ownership of the
+        child with `owned_child` first: as the service role, the database
+        trusts the call.
+        """
+        key = self.settings.supabase_service_role_key
+        if not key:
+            raise UpstreamError(
+                "SUPABASE_SERVICE_ROLE_KEY is not configured",
+                code="service_role_missing",
+            )
+        return key
 
     @property
     def actor_key(self) -> str:

@@ -39,3 +39,7 @@ rank-bm25
 # Testing
 pytest
 pytest-asyncio
+
+# App Store: verifying signed transactions and Server Notifications V2
+# (app/services/apple_verifier.py). Apple's official library.
+app-store-server-library==3.1.1

@@ -1,0 +1,124 @@
+{
+  "identifier": "8E1C2B6A-4D7F-4C2E-9B1A-A1E2E5000001",
+  "nonRenewingSubscriptions": [],
+  "products": [],
+  "settings": {
+    "_failTransactionsEnabled": false,
+    "_locale": "ar",
+    "_storefront": "SAU",
+    "_storeKitErrors": []
+  },
+  "subscriptionGroups": [
+    {
+      "id": "21490001",
+      "localizations": [],
+      "name": "Anees",
+      "subscriptions": [
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "29.99",
+          "familyShareable": false,
+          "groupNumber": 1,
+          "internalID": "6750000001",
+          "introductoryOffer": {
+            "internalID": "6750000051",
+            "paymentMode": "free",
+            "subscriptionPeriod": "P1W"
+          },
+          "localizations": [
+            {
+              "description": "حتى أربعة أطفال",
+              "displayName": "أنيس العائلة",
+              "locale": "ar"
+            }
+          ],
+          "productID": "com.anees.family.monthly",
+          "recurringSubscriptionPeriod": "P1M",
+          "referenceName": "Family Monthly",
+          "subscriptionGroupID": "21490001",
+          "type": "RecurringSubscription"
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "279.99",
+          "familyShareable": false,
+          "groupNumber": 1,
+          "internalID": "6750000002",
+          "introductoryOffer": {
+            "internalID": "6750000052",
+            "paymentMode": "free",
+            "subscriptionPeriod": "P1W"
+          },
+          "localizations": [
+            {
+              "description": "حتى أربعة أطفال",
+              "displayName": "أنيس العائلة",
+              "locale": "ar"
+            }
+          ],
+          "productID": "com.anees.family.annual",
+          "recurringSubscriptionPeriod": "P1Y",
+          "referenceName": "Family Annual",
+          "subscriptionGroupID": "21490001",
+          "type": "RecurringSubscription"
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "19.99",
+          "familyShareable": false,
+          "groupNumber": 2,
+          "internalID": "6750000003",
+          "introductoryOffer": {
+            "internalID": "6750000053",
+            "paymentMode": "free",
+            "subscriptionPeriod": "P1W"
+          },
+          "localizations": [
+            {
+              "description": "طفلان",
+              "displayName": "أنيس بلس",
+              "locale": "ar"
+            }
+          ],
+          "productID": "com.anees.plus.monthly",
+          "recurringSubscriptionPeriod": "P1M",
+          "referenceName": "Plus Monthly",
+          "subscriptionGroupID": "21490001",
+          "type": "RecurringSubscription"
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "189.99",
+          "familyShareable": false,
+          "groupNumber": 2,
+          "internalID": "6750000004",
+          "introductoryOffer": {
+            "internalID": "6750000054",
+            "paymentMode": "free",
+            "subscriptionPeriod": "P1W"
+          },
+          "localizations": [
+            {
+              "description": "طفلان",
+              "displayName": "أنيس بلس",
+              "locale": "ar"
+            }
+          ],
+          "productID": "com.anees.plus.annual",
+          "recurringSubscriptionPeriod": "P1Y",
+          "referenceName": "Plus Annual",
+          "subscriptionGroupID": "21490001",
+          "type": "RecurringSubscription"
+        }
+      ]
+    }
+  ],
+  "version": {
+    "major": 3,
+    "minor": 0
+  }
+}

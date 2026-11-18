@@ -121,6 +121,31 @@ class Settings(BaseSettings):
     # tiers pull an embedding model and a cross-encoder, several hundred MB each.
     retrieval_mode: int = 2
 
+    # --- App Store ----------------------------------------------------------
+
+    # Verifying signed transactions and App Store Server Notifications. See
+    # docs/subscriptions.md for where each value comes from. Nothing here is a
+    # secret except the private key, which is read from a file outside the repo.
+
+    # The app's bundle identifier. Without it no verifier is built and the
+    # subscription endpoints answer 503 apple_not_configured.
+    apple_bundle_id: str = ""
+    # The app's Apple ID (App Store Connect → App Information). Required to
+    # verify production data.
+    apple_app_apple_id: int | None = None
+    # A folder holding Apple's root certificates (AppleRootCA-G3.cer, …) from
+    # https://www.apple.com/certificateauthority/. Needed for production and
+    # sandbox data; Xcode StoreKit-testing data is not signed by Apple.
+    apple_root_certificates_dir: str = ""
+    # Check certificate revocation online (OCSP) while verifying.
+    apple_enable_online_checks: bool = True
+    # App Store Server API key (App Store Connect → Users and Access →
+    # Integrations → In-App Purchase). Optional: with it, a notification is
+    # confirmed against Apple's latest status for the subscription.
+    apple_issuer_id: str = ""
+    apple_key_id: str = ""
+    apple_private_key_path: str = ""
+
     # --- CORS ---------------------------------------------------------------
 
     # A native iOS app sends no Origin header, so it needs nothing here. This

@@ -9,9 +9,9 @@ from __future__ import annotations
 import asyncio
 import io
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
-from app.core.errors import UpstreamError, ValidationError
+from app.core.errors import NotFoundError, UpstreamError, ValidationError
 from app.ml.pronunciation import (
     ARABIC_LETTERS,
     MAX_AUDIO_SECONDS,
@@ -41,6 +41,8 @@ class PronunciationFeedback:
     result: PronunciationResult
     message: str
     hint: str
+    #: The stored attempt, so a retried request can be answered from it.
+    attempt_id: str | None = None
 
 
 class PronunciationService:
@@ -84,7 +86,8 @@ class PronunciationService:
             raise ValidationError(str(exc), code="unusable_audio") from exc
 
         feedback = self._feedback(result)
-        await self._persist(child_id, result)
+        attempt_id = await self._persist(child_id, result)
+        feedback = replace(feedback, attempt_id=attempt_id)
 
         logger.info(
             "pronunciation: target=%s predicted=%s score=%s correct=%s",
@@ -162,7 +165,7 @@ class PronunciationService:
 
     # -- Persistence ---------------------------------------------------------
 
-    async def _persist(self, child_id: str, result: PronunciationResult) -> None:
+    async def _persist(self, child_id: str, result: PronunciationResult) -> str | None:
         """Records the attempt.
 
         The recording itself is not stored. It is a child's voice, it is not
@@ -172,7 +175,7 @@ class PronunciationService:
         made deliberately. See docs/pronunciation.md.
         """
         try:
-            await self.context.db.insert(
+            rows = await self.context.db.insert(
                 "pronunciation_attempts",
                 {
                     "child_id": child_id,
@@ -188,8 +191,31 @@ class PronunciationService:
                 },
             )
             await self._record_activity(child_id, result)
+            return rows[0]["id"] if rows else None
         except Exception:
             logger.exception("failed to persist pronunciation attempt")
+            return None
+
+    async def replay(self, child_id: str, attempt_id: str) -> PronunciationFeedback:
+        """A stored attempt, as `evaluate` returned it — for a retried request."""
+        await self.context.owned_child(child_id)
+        rows = await self.context.db.select(
+            "pronunciation_attempts",
+            filters={"id": f"eq.{attempt_id}", "child_id": f"eq.{child_id}"},
+            limit=1,
+        )
+        if not rows:
+            raise NotFoundError("لم نجد هذه المحاولة")
+        row = rows[0]
+        result = PronunciationResult(
+            target_letter=row["target_letter"],
+            predicted_letter=row.get("predicted_letter") or "Unknown",
+            confidence=float(row.get("confidence") or 0),
+            target_probability=float(row.get("target_probability") or 0),
+            score=int(row["score"]),
+            is_correct=bool(row["is_correct"]),
+        )
+        return replace(self._feedback(result), attempt_id=attempt_id)
 
     async def _record_activity(self, child_id: str, result: PronunciationResult) -> None:
         points = 10 if result.is_correct else 3
@@ -197,12 +223,17 @@ class PronunciationService:
             await self.context.supabase.request(
                 "POST",
                 "rpc/touch_child_activity",
-                token=self.context.user.token,
+                # Service role: the database no longer lets a parent's token
+                # call this (0010). Ownership was checked above.
+                token=self.context.service_token,
                 json={
                     "target_child": child_id,
                     "kind": ActivityKind.PRONUNCIATION.value,
                     "earned_points": points,
-                    "spent_minutes": 1,
+                    # Time is no longer guessed here. The app times how long
+                    # the activity was on screen and reports it once, through
+                    # POST /progress/time — see ProgressService.record_time.
+                    "spent_minutes": 0,
                 },
             )
         except Exception:

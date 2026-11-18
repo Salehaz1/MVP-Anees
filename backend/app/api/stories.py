@@ -11,6 +11,8 @@ from app.core.security import CurrentUser, current_user
 from app.models import AneesModel, ChildScopedRequest, LearningLevel
 from app.prompts.reading import TOPIC_QUERIES
 from app.services.base import service_context
+from app.services.credit_service import FeatureGate, feature_gate, no_replay, ref, ref_id
+from app.services.entitlement_service import Feature, Operation
 from app.services.story_service import CHARACTERS, StoryService
 
 router = APIRouter(prefix="/stories", tags=["stories"])
@@ -81,14 +83,26 @@ async def create(
     request: Request,
     payload: StoryCreateRequest,
     user: CurrentUser = Depends(current_user),
+    gate: FeatureGate = Depends(feature_gate),
 ) -> Story:
-    """Generates a story from the child's chosen topic and character."""
+    """Generates a story from the child's chosen topic and character.
+
+    اصنع قصتك: plan feature `story_creation`, metered as `story_generation`.
+    Requires an Idempotency-Key header; a retry returns the saved story.
+    """
     service = StoryService(service_context(request, user), request.app.state.retriever)
-    story = await service.create(
-        payload.child_id,
-        topic=payload.topic,
-        character=payload.character,
-        level=payload.level,
+    story = await gate.run(
+        child_id=payload.child_id,
+        feature=Feature.STORY_CREATION,
+        operation=Operation.STORY_GENERATION,
+        work=lambda: service.create(
+            payload.child_id,
+            topic=payload.topic,
+            character=payload.character,
+            level=payload.level,
+        ),
+        result_ref=lambda s: ref("story", s.id),
+        replay=lambda r: service.stored(payload.child_id, ref_id(r, "story")),
     )
     return _present(story)
 

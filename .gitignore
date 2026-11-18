@@ -240,3 +240,6 @@ ios/Config/Local.xcconfig
 
 # macOS
 .DS_Store
+
+# App Store Server API keys (APPLE_PRIVATE_KEY_PATH) — never committed.
+*.p8

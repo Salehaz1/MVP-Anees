@@ -3,6 +3,7 @@ import SwiftUI
 /// Three-step profile creation: details → avatar → level.
 struct CreateChildProfileView: View {
     @EnvironmentObject private var session: AppSession
+    @EnvironmentObject private var entitlements: EntitlementStore
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @StateObject private var model: CreateChildProfileViewModel
@@ -34,6 +35,15 @@ struct CreateChildProfileView: View {
                     .padding(.bottom, AppSpacing.md)
             }
             .scrollDismissesKeyboard(.interactively)
+
+            // The family is at its plan's limit: say so before the child is
+            // added, rather than after. The database creates them paused.
+            if entitlements.newChildWillBePaused, let limit = entitlements.maxActiveChildren {
+                FormBanner(
+                    message: "اكتمل عدد الأطفال النشطين في خطتك: \(SubscriptionCopy.childrenLimit(limit)). سيُضاف هذا الطفل متوقفًا حتى يختار وليّ الأمر الأطفال النشطين.",
+                    kind: .info
+                )
+            }
 
             if let formError = model.formError {
                 FormBanner(message: formError, kind: .error)

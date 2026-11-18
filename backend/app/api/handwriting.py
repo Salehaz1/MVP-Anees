@@ -9,6 +9,8 @@ from app.core.errors import ValidationError
 from app.core.security import CurrentUser, current_user
 from app.models import AneesModel
 from app.services.base import service_context
+from app.services.credit_service import FeatureGate, feature_gate, no_replay, ref, ref_id
+from app.services.entitlement_service import Feature, Operation
 from app.services.handwriting_service import HandwritingService
 
 router = APIRouter(prefix="/handwriting", tags=["handwriting"])
@@ -52,6 +54,7 @@ async def evaluate(
     target_letter: str = Form(...),
     image: UploadFile = File(...),
     user: CurrentUser = Depends(current_user),
+    gate: FeatureGate = Depends(feature_gate),
 ) -> HandwritingResult:
     """Scores a photograph of one handwritten letter.
 
@@ -62,7 +65,15 @@ async def evaluate(
     service = HandwritingService(
         service_context(request, user), request.app.state.handwriting
     )
-    feedback = await service.evaluate(child_id, target_letter, await image.read())
+    image_bytes = await image.read()
+    feedback = await gate.run(
+        child_id=child_id,
+        feature=Feature.HANDWRITING,
+        operation=Operation.HANDWRITING_EVALUATION,
+        work=lambda: service.evaluate(child_id, target_letter, image_bytes),
+        result_ref=lambda f: ref("handwriting_attempt", f.attempt_id),
+        replay=lambda r: service.replay(child_id, ref_id(r, "handwriting_attempt")),
+    )
     result = feedback.result
 
     return HandwritingResult(

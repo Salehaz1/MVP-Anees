@@ -15,9 +15,9 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
-from app.core.errors import UpstreamError, ValidationError
+from app.core.errors import NotFoundError, UpstreamError, ValidationError
 from app.ml.handwriting import (
     MAX_UPLOAD_BYTES,
     SUPPORTED_UPLOAD_HINT,
@@ -52,6 +52,8 @@ class HandwritingFeedback:
     result: HandwritingResult
     message: str
     hint: str
+    #: The stored attempt, so a retried request can be answered from it.
+    attempt_id: str | None = None
 
 
 class HandwritingService:
@@ -95,7 +97,8 @@ class HandwritingService:
             ) from exc
 
         feedback = self._feedback(result)
-        await self._persist(child_id, result)
+        attempt_id = await self._persist(child_id, result)
+        feedback = replace(feedback, attempt_id=attempt_id)
 
         logger.info(
             "handwriting: target=%s predicted=%s score=%s tier=%s",
@@ -168,7 +171,7 @@ class HandwritingService:
 
     # -- Persistence ---------------------------------------------------------
 
-    async def _persist(self, child_id: str, result: HandwritingResult) -> None:
+    async def _persist(self, child_id: str, result: HandwritingResult) -> str | None:
         """Records the attempt.
 
         The photograph is not stored, for the same reason the pronunciation
@@ -177,7 +180,7 @@ class HandwritingService:
         stays null until retention is a deliberate decision.
         """
         try:
-            await self.context.db.insert(
+            rows = await self.context.db.insert(
                 "handwriting_attempts",
                 {
                     "child_id": child_id,
@@ -195,8 +198,35 @@ class HandwritingService:
                 },
             )
             await self._record_activity(child_id, result)
+            return rows[0]["id"] if rows else None
         except Exception:
             logger.exception("failed to persist handwriting attempt")
+            return None
+
+    async def replay(self, child_id: str, attempt_id: str) -> HandwritingFeedback:
+        """A stored attempt, as `evaluate` returned it — for a retried request."""
+        await self.context.owned_child(child_id)
+        rows = await self.context.db.select(
+            "handwriting_attempts",
+            filters={"id": f"eq.{attempt_id}", "child_id": f"eq.{child_id}"},
+            limit=1,
+        )
+        if not rows:
+            raise NotFoundError("لم نجد هذه المحاولة")
+        row = rows[0]
+        metrics = row.get("metrics") or {}
+        result = HandwritingResult(
+            target_letter=row["target_letter"],
+            predicted_letter=metrics.get("predicted_letter") or row["target_letter"],
+            score=int(row["score"]),
+            tier=row.get("grade") or "needs_work",
+            top_alternatives=[
+                (item.get("letter", ""), float(item.get("probability", 0)))
+                for item in metrics.get("top_alternatives", [])
+            ],
+            ink_fraction=float(metrics.get("ink_fraction") or 0),
+        )
+        return replace(self._feedback(result), attempt_id=attempt_id)
 
     async def _record_activity(self, child_id: str, result: HandwritingResult) -> None:
         points = {"excellent": 10, "good": 7}.get(result.tier, 3)
@@ -204,12 +234,17 @@ class HandwritingService:
             await self.context.supabase.request(
                 "POST",
                 "rpc/touch_child_activity",
-                token=self.context.user.token,
+                # Service role: the database no longer lets a parent's token
+                # call this (0010). Ownership was checked above.
+                token=self.context.service_token,
                 json={
                     "target_child": child_id,
                     "kind": ActivityKind.HANDWRITING.value,
                     "earned_points": points,
-                    "spent_minutes": 2,
+                    # Time is no longer guessed here. The app times how long
+                    # the activity was on screen and reports it once, through
+                    # POST /progress/time — see ProgressService.record_time.
+                    "spent_minutes": 0,
                 },
             )
         except Exception:

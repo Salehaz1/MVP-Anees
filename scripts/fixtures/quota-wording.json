@@ -1,0 +1,12 @@
+{
+  "_comment": "How a free quota reads, in the app and from the server. Read by backend/tests/test_wording.py and ios/AneesTests/SubscriptionTests.swift: change the wording in one place and the other test fails. Latin digits, as the app pins them (AppLocale: ar_SA@numbers=latn). Rolling windows: 'in the last N days', never 'per week'.",
+  "cases": [
+    {"operation": "reading_passage", "scope": "account", "window_days": 7, "allowance": 3, "text": "3 فقرات في آخر 7 أيام"},
+    {"operation": "word_game_round", "scope": "child", "window_days": 1, "allowance": 3, "text": "3 جولات لكل طفل في آخر 24 ساعة"},
+    {"operation": "reading_passage", "scope": "account", "window_days": 2, "allowance": 1, "text": "فقرة واحدة في آخر يومين"},
+    {"operation": "word_game_round", "scope": "child", "window_days": 7, "allowance": 2, "text": "جولتان لكل طفل في آخر 7 أيام"},
+    {"operation": "reading_passage", "scope": "account", "window_days": 14, "allowance": 12, "text": "12 فقرةً في آخر 14 يومًا"},
+    {"operation": "reading_passage", "scope": "account", "window_days": 30, "allowance": 100, "text": "100 فقرة في آخر 30 يومًا"},
+    {"operation": "word_game_round", "scope": "child", "window_days": 10, "allowance": 0, "text": "0 جولات لكل طفل في آخر 10 أيام"}
+  ]
+}

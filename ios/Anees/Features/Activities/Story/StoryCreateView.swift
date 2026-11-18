@@ -13,6 +13,8 @@ final class StoryCreateViewModel: ActivityViewModel {
 
     private let api: AneesAPI
     private let childId: String
+    /// One Idempotency-Key per story asked for (topic and character).
+    private let storyKey = ActionKey()
 
     init(api: AneesAPI, childId: String) {
         self.api = api
@@ -52,8 +54,8 @@ final class StoryCreateViewModel: ActivityViewModel {
         guard let topic, let character else { return }
         story = .loading
 
-        let result = await attempt {
-            try await api.createStory(childId: childId, topic: topic, character: character)
+        let result = await metered(storyKey, fingerprint: "\(topic)|\(character)") { key in
+            try await api.createStory(childId: childId, topic: topic, character: character, idempotencyKey: key)
         }
         switch result {
         case .success(let created): story = .loaded(created)

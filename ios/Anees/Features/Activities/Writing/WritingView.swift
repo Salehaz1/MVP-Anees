@@ -8,6 +8,8 @@ final class WritingViewModel: ActivityViewModel {
 
     private let api: AneesAPI
     private let childId: String
+    /// One Idempotency-Key per sentence checked, kept across retries.
+    private let checkKey = ActionKey()
 
     init(api: AneesAPI, childId: String) {
         self.api = api
@@ -29,8 +31,9 @@ final class WritingViewModel: ActivityViewModel {
         guard canSubmit else { return }
         state = .loading
 
-        let result = await attempt {
-            try await api.checkWriting(childId: childId, text: text)
+        let sentence = text
+        let result = await metered(checkKey, fingerprint: sentence) { key in
+            try await api.checkWriting(childId: childId, text: sentence, idempotencyKey: key)
         }
         switch result {
         case .success(let check): state = .loaded(check)

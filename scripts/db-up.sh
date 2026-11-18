@@ -129,4 +129,5 @@ echo "  backend/.env.local          APP_ENV=$backend_app_env"
 echo "  ios/Config/Local.xcconfig   APP_ENV=$ios_app_env, LOCAL_DEV_HOST=$dev_host"
 echo
 echo "Sign in as sara@anees.test — the password is in supabase/seed-local/0001_sample_data.sql"
-echo "Next: ./scripts/dev.sh   (starts the API; restart it after changing APP_ENV)"
+echo "Next: ./scripts/dev.sh --ml   (starts the API with the handwriting and pronunciation models;"
+echo "      restart it after changing APP_ENV)"

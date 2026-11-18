@@ -94,6 +94,17 @@ struct ActivityError: View {
     let onRetry: () -> Void
 
     var body: some View {
+        if let block = failure.block {
+            // The plan, a pause or a quota — not a fault. Only a parent can
+            // change it, and the child is told so without prices or credits.
+            ParentHelpView(block: block, style: .card)
+                .padding(.top, AppSpacing.lg)
+        } else {
+            retryable
+        }
+    }
+
+    private var retryable: some View {
         VStack(spacing: AppSpacing.md) {
             FormBanner(message: failure.message, kind: .error)
 

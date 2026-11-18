@@ -31,5 +31,5 @@ sed -i '' -E 's/^APP_ENV=.*/APP_ENV='"$target"'/' backend/.env.local
 sed -i '' -E 's/^APP_ENV[[:space:]]*=.*/APP_ENV = '"$target"'/' ios/Config/Local.xcconfig
 
 echo "APP_ENV=$target for the backend and iOS Debug builds."
-echo "Restart the API:  ./scripts/dev.sh --stop && ./scripts/dev.sh"
+echo "Restart the API:  ./scripts/dev.sh --stop && ./scripts/dev.sh --ml"
 echo "Rebuild the app in Xcode (the value is baked in at build time)."

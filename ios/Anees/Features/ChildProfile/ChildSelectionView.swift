@@ -5,6 +5,9 @@ import SwiftUI
 struct ChildSelectionView: View {
     @EnvironmentObject private var session: AppSession
     @State private var isAddingChild = false
+    @State private var isChoosingActive = false
+    @EnvironmentObject private var entitlements: EntitlementStore
+    @EnvironmentObject private var store: StoreService
 
     private let columns = [
         GridItem(.flexible(), spacing: AppSpacing.md),
@@ -28,10 +31,13 @@ struct ChildSelectionView: View {
 
                 LazyVGrid(columns: columns, spacing: AppSpacing.md) {
                     ForEach(session.children) { child in
+                        // A paused child still goes in: their library and
+                        // dashboard stay open, and each activity shows the
+                        // locked screen.
                         Button {
                             session.select(child)
                         } label: {
-                            ChildCard(child: child)
+                            ChildCard(child: child, isPaused: !entitlements.isChildActive(child.id))
                         }
                         .buttonStyle(.plain)
                     }
@@ -40,6 +46,22 @@ struct ChildSelectionView: View {
                         AddChildCard()
                     }
                     .buttonStyle(.plain)
+                }
+
+                if session.children.contains(where: { !entitlements.isChildActive($0.id) }) {
+                    VStack(spacing: AppSpacing.sm) {
+                        Text("بعض الأطفال متوقفون لأن خطتك اكتملت. يستطيع وليّ الأمر اختيار الأطفال النشطين.")
+                            .font(AppTypography.callout)
+                            .foregroundStyle(AppColors.inkSoft)
+                            .multilineTextAlignment(.center)
+                        Button {
+                            isChoosingActive = true
+                        } label: {
+                            Label("لوليّ الأمر", systemImage: AppIcons.lock)
+                        }
+                        .buttonStyle(.appSecondary)
+                    }
+                    .padding(.top, AppSpacing.sm)
                 }
 
                 Button("تسجيل الخروج") {
@@ -54,16 +76,38 @@ struct ChildSelectionView: View {
         .sheet(isPresented: $isAddingChild) {
             CreateChildProfileView(session: session, isFirstChild: false)
                 .environmentObject(session)
+                .environmentObject(entitlements)
         }
+        .sheet(isPresented: $isChoosingActive, onDismiss: {
+            Task { await entitlements.refresh() }
+        }) {
+            ParentGatedSheet {
+                SubscriptionFlowView(api: session.api, store: store, start: .activeChildren)
+            }
+        }
+        .task { await entitlements.refresh() }
     }
 }
 
 private struct ChildCard: View {
     let child: Child
+    var isPaused = false
 
     var body: some View {
         VStack(spacing: AppSpacing.sm) {
             AvatarView(avatar: child.avatar, size: 80)
+                .opacity(isPaused ? 0.55 : 1)
+                .overlay(alignment: .bottomTrailing) {
+                    if isPaused {
+                        Image(systemName: AppIcons.lock)
+                            .font(AppTypography.icon(.small))
+                            .foregroundStyle(AppColors.onBrand)
+                            .frame(width: 30, height: 30)
+                            .background(Circle().fill(AppColors.lockedAccent))
+                            .overlay(Circle().strokeBorder(AppColors.surface, lineWidth: 2))
+                            .accessibilityHidden(true)
+                    }
+                }
 
             Text(child.name)
                 .font(AppTypography.headline)
@@ -74,7 +118,9 @@ private struct ChildCard: View {
                 .foregroundStyle(AppColors.inkSoft)
                 .multilineTextAlignment(.center)
 
-            if child.streakDays > 0 {
+            if isPaused {
+                AppBadge(text: "متوقف", tint: AppColors.lockedAccent, fill: AppColors.lockedFill)
+            } else if child.streakDays > 0 {
                 AppBadge(
                     text: "\(child.streakDays.arabicDays) 🔥",
                     tint: AppColors.warning,
@@ -86,7 +132,7 @@ private struct ChildCard: View {
         .padding(AppSpacing.md)
         .appCard(padding: AppSpacing.md, shadow: .medium)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(Text("\(child.name)، \(child.summary)"))
+        .accessibilityLabel(Text(isPaused ? "\(child.name)، متوقف" : "\(child.name)، \(child.summary)"))
     }
 }
 

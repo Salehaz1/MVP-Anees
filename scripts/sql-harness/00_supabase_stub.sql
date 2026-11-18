@@ -39,3 +39,11 @@ end
 $$;
 
 grant usage on schema public to anon, authenticated, service_role;
+
+-- What a Supabase project does to every table, sequence and function created
+-- in public: all three API roles get everything, and access is narrowed by
+-- revoking. Mirrored here so the tests prove the migrations' own revokes and
+-- grants, not the stub's omissions.
+alter default privileges in schema public grant all on tables    to anon, authenticated, service_role;
+alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
+alter default privileges in schema public grant all on functions to anon, authenticated, service_role;

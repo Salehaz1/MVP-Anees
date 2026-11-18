@@ -42,6 +42,18 @@ def signing_key() -> ec.EllipticCurvePrivateKey:
 
 
 @pytest.fixture(autouse=True)
+def _service_role_key(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A service key for every `Settings()` a test builds.
+
+    Points and time are recorded with the service role (migration 0010), so a
+    service test that awards points needs a key. Without this the suite would
+    pass on a machine whose backend/.env has one and fail on one that does not.
+    A test that passes `supabase_service_role_key=` explicitly still wins.
+    """
+    monkeypatch.setenv("SUPABASE_SERVICE_ROLE_KEY", "sb_secret_test_env")
+
+
+@pytest.fixture(autouse=True)
 def _reset_jwks() -> Any:
     security.reset_jwks_cache()
     yield

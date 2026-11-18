@@ -58,3 +58,12 @@ echo "Verifying RLS, constraints, and triggers..."
 run -f "$REPO_ROOT/scripts/sql-harness/01_rls_tests.sql" 2>&1 \
     | grep -E 'NOTICE|ERROR|PASS|FAIL' \
     | sed -E 's|psql:[^ ]*: ||; s|^NOTICE:  |  |'
+
+echo ""
+echo "Verifying subscriptions, credits, and active children..."
+run -f "$REPO_ROOT/scripts/sql-harness/02_billing_tests.sql" 2>&1 \
+    | grep -E 'NOTICE|ERROR|PASS|FAIL' \
+    | sed -E 's|psql:[^ ]*: ||; s|^NOTICE:  |  |'
+
+# Needs two sessions at once, so it is a shell script rather than SQL.
+source "$REPO_ROOT/scripts/sql-harness/03_concurrency.sh"

@@ -50,6 +50,11 @@ final class AppSession: ObservableObject {
         }
     )
 
+    /// What the family's plan allows — features, the active-children limit,
+    /// who is paused — from `GET /subscription` and `GET /plans`. Screens read
+    /// it to draw locks; the server enforces the same rules on every request.
+    private(set) lazy var entitlements = EntitlementStore(api: api)
+
     /// Signs out after the backend rejects the session.
     ///
     /// Guarded so several in-flight requests failing at once produce one sign
@@ -77,22 +82,20 @@ final class AppSession: ObservableObject {
 
     // MARK: - Launch
 
-    /// Restores a persisted session, or routes to onboarding/login.
+    /// Opens on the login screen, every launch.
     ///
-    /// An expired session is cleared rather than refreshed: the mock service has
-    /// no refresh endpoint, and silently failing to refresh would strand the user
-    /// on a screen whose data never loads. Token refresh arrives with Supabase in
-    /// Phase 5.
+    /// No session is carried across launches and the onboarding intro is not
+    /// shown first: signing in is always the first thing the app asks for. The
+    /// stored session is cleared rather than left in the Keychain, because a
+    /// token kept but never restored is one that expires unnoticed — which is
+    /// how a stale session used to strand the parent on a screen whose every
+    /// request came back "انتهت الجلسة".
     func restore() async {
-        guard let stored = store.load(), !stored.isExpired else {
-            try? store.clear()
-            phase = hasSeenOnboarding ? .unauthenticated : .onboarding
-            return
-        }
-
-        session = stored
-        parent = stored.parent
-        await loadChildren(for: stored.parent.id)
+        try? store.clear()
+        session = nil
+        parent = nil
+        children = []
+        phase = .unauthenticated
     }
 
     var hasSeenOnboarding: Bool {
@@ -126,6 +129,7 @@ final class AppSession: ObservableObject {
         session = nil
         parent = nil
         children = []
+        entitlements.clear()
         phase = .unauthenticated
     }
 
@@ -135,6 +139,9 @@ final class AppSession: ObservableObject {
         guard let parentId = parent?.id else { throw AuthError.sessionExpired }
         let child = try await auth.createChild(draft, parentId: parentId)
         children.append(child)
+        // The database may have created them paused (the family was at its
+        // limit); the server's answer says which.
+        await entitlements.refresh()
         phase = .active(child)
     }
 
@@ -188,5 +195,6 @@ final class AppSession: ObservableObject {
             children = []
         }
         phase = children.isEmpty ? .needsChildProfile : .selectingChild
+        Task { await entitlements.refresh() }
     }
 }

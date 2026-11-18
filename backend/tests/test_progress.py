@@ -321,11 +321,18 @@ def test_the_dashboard_route_serves_the_service_result(settings, auth_headers, p
     app = create_app(settings)
     # Lifespan is not entered (no `with`), so the clients it would build are
     # replaced here by the same fakes the service tests use.
-    app.state.supabase = FakeSupabase(FakeScope(
-        progress=FULL_PROGRESS,
-        daily=[{"day": date.today().isoformat(), "activities_completed": 3, "minutes_spent": 12}],
-        errors=[{"wrong": "الى", "correct": "إلى", "occurrences": 9}],
-    ))
+    # A Plus family: recurring errors are a Plus/Family section (migration
+    # 0007), and the route withholds them on the free plan — see the next test.
+    from tests.billing_fakes import BillingSupabase, FakeBilling
+
+    app.state.supabase = BillingSupabase(
+        FakeBilling(parent_id=None).subscribe("plus"),
+        FakeSupabase(FakeScope(
+            progress=FULL_PROGRESS,
+            daily=[{"day": date.today().isoformat(), "activities_completed": 3, "minutes_spent": 12}],
+            errors=[{"wrong": "الى", "correct": "إلى", "occurrences": 9}],
+        )),
+    )
     app.state.ai = None
 
     response = TestClient(app).get("/api/v1/progress/child/c1", headers=auth_headers)
@@ -338,3 +345,31 @@ def test_the_dashboard_route_serves_the_service_result(settings, auth_headers, p
     assert body["reading"] == {"attempts": 12, "average_score": 90}
     assert len(body["weekly_activity"]) == 7
     assert body["common_errors"][0]["category"] == "hamza"
+
+
+def test_the_free_plan_dashboard_withholds_the_advanced_sections(settings, auth_headers, primed_jwks):
+    """Free: totals, minutes and percentages; recurring errors, the AI summary
+    and the weekly report are locked — and the errors are not sent at all,
+    so the lock is not only drawn by the app."""
+    from fastapi.testclient import TestClient
+
+    from app.main import create_app
+    from tests.billing_fakes import BillingSupabase, FakeBilling
+
+    app = create_app(settings)
+    app.state.supabase = BillingSupabase(
+        FakeBilling(parent_id=None),
+        FakeSupabase(FakeScope(
+            progress=FULL_PROGRESS,
+            daily=[{"day": date.today().isoformat(), "activities_completed": 3, "minutes_spent": 12}],
+            errors=[{"wrong": "الى", "correct": "إلى", "occurrences": 9}],
+        )),
+    )
+    app.state.ai = None
+
+    body = TestClient(app).get("/api/v1/progress/child/c1", headers=auth_headers).json()
+
+    assert body["writing"] == {"attempts": 48, "average_score": 87}, "totals stay visible"
+    assert body["total_minutes"] >= 0
+    assert body["common_errors"] == []
+    assert set(body["locked_features"]) == {"dashboard_ai_summary", "dashboard_advanced", "weekly_report"}

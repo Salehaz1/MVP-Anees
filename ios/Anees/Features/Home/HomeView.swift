@@ -6,27 +6,36 @@ import SwiftUI
 /// hardcoded names or numbers. The streak and level progress refresh when the
 /// screen appears and on pull-to-refresh, so finishing an activity and coming
 /// back shows the updated figures.
+///
+/// The home tab is the orbit: the owl in the middle of the six activities. The
+/// screen's job is to give it room, tell it when an activity has closed, and
+/// present whatever it asks to open — through the same sheet and the same
+/// `ActivityDestination` the old grid of tiles used. The orbit itself is in
+/// `Features/Home/Orbit`.
 struct HomeView: View {
     @EnvironmentObject private var session: AppSession
+    @EnvironmentObject private var entitlements: EntitlementStore
+    @EnvironmentObject private var store: StoreService
     let child: Child
 
     @State private var tab: AppTab = .home
     @State private var openModule: LearningModule?
+    /// True while the owl is in the child's hand. See `homeTab`.
+    @State private var isHoldingOwl = false
 
     var body: some View {
         VStack(spacing: 0) {
-            ScrollView {
-                content.padding(AppSpacing.screenMargin)
-            }
-            .refreshable {
-                await session.refreshActiveChild()
-            }
+            tabContent
 
             AppTabBar(selection: $tab)
         }
         .background(AppColors.background)
+        // Locked activities wear a lock on the orbit; tapping one opens the
+        // child-facing locked screen (ActivityDestination).
+        .environment(\.lockedModules, entitlements.lockedModules(for: child.id))
         .task {
             await session.refreshActiveChild()
+            await entitlements.refresh()
         }
         .sheet(item: $openModule, onDismiss: {
             // Activities change streaks, points, and level progress. Refresh on
@@ -35,76 +44,144 @@ struct HomeView: View {
             Task { await session.refreshActiveChild() }
         }) { module in
             ActivityDestination(module: module, api: session.api, childId: child.id)
+                .timed(as: module, api: session.api, childId: child.id)
                 .environmentObject(session)
+                .environmentObject(entitlements)
+                .environmentObject(store)
         }
     }
 
     @ViewBuilder
-    private var content: some View {
+    private var tabContent: some View {
         switch tab {
-        case .home:         homeTab
+        case .home:
+            homeTab
+        case .dashboard:
+            DashboardView(api: session.api, child: child) {
+                session.deselectChild()
+            }
+        case .library, .achievements, .parent:
+            ScrollView {
+                otherTab.padding(AppSpacing.screenMargin)
+            }
+            .refreshable {
+                await session.refreshActiveChild()
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var otherTab: some View {
+        switch tab {
+        case .home, .dashboard: EmptyView()
         case .library:      LibraryView(api: session.api, childId: child.id)
         case .achievements: AchievementsView(api: session.api, childId: child.id)
         case .parent:       ParentDashboardView(api: session.api, childId: child.id)
         }
     }
 
+    // MARK: - Home tab
+
     private var homeTab: some View {
-        VStack(alignment: .leading, spacing: AppSpacing.lg) {
-            greeting
+        GeometryReader { proxy in
+            ScrollView {
+                VStack(spacing: AppSpacing.md) {
+                    greeting
+                        .padding(.horizontal, AppSpacing.screenMargin)
 
-            StreakCard(
-                streakDays: child.streakDays,
-                progress: child.levelProgress,
-                remainingText: remainingText
-            )
-
-            VStack(alignment: .leading, spacing: AppSpacing.md) {
-                SectionHeader(title: "الأنشطة التعليمية")
-
-                LazyVGrid(
-                    columns: [
-                        GridItem(.flexible(), spacing: AppSpacing.md),
-                        GridItem(.flexible(), spacing: AppSpacing.md),
-                    ],
-                    spacing: AppSpacing.md
-                ) {
-                    ForEach(LearningModule.available) { module in
-                        ActivityCard(module: module) { openModule = module }
+                    OrbitView(
+                        modules: LearningModule.available,
+                        side: Self.orbitSide(in: proxy.size),
+                        isActivityOpen: openModule != nil,
+                        isHoldingOwl: $isHoldingOwl
+                    ) { module in
+                        openModule = module
                     }
+
+                    VStack(spacing: AppSpacing.md) {
+                        LearningProgressCard(
+                            progress: child.levelProgress,
+                            streakDays: child.streakDays,
+                            remainingText: remainingText
+                        )
+
+                        // 🎮 مجموعة الألعاب. Self-contained: the card, its
+                        // presentation state, and the whole section live in
+                        // Features/Games, so this screen gains nothing but the
+                        // line.
+                        GamesEntry(childId: child.id)
+
+                        TipCard(title: "نصيحة اليوم 💡", message: Self.tipOfTheDay())
+                    }
+                    .padding(.horizontal, AppSpacing.screenMargin)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.top, AppSpacing.xs)
+                .padding(.bottom, AppSpacing.lg)
+            }
+            // A drag that begins on the owl belongs to the owl. Without this
+            // the page scrolls under it whenever the child's finger drifts up
+            // or down, and the owl is torn out of their hand.
+            .scrollDisabled(isHoldingOwl)
+            .refreshable {
+                await session.refreshActiveChild()
+            }
+            // An inset rather than a sibling above the scroll view, so content
+            // scrolls up under the wave instead of being cut off in a straight
+            // line beneath it.
+            .safeAreaInset(edge: .top, spacing: 0) {
+                HomeHeader(child: child) {
+                    session.deselectChild()
                 }
             }
-
-            TipCard(title: "نصيحة اليوم 💡", message: Self.tipOfTheDay())
         }
     }
 
+    /// The largest ring that still leaves the progress card on screen.
+    ///
+    /// Width is the natural limit — the ring wants to be as wide as the phone.
+    /// But on a short phone a full-width ring pushes the progress card below
+    /// the fold, and the first screen a child sees should show both. So the
+    /// ring also gets a height budget: what is left of the viewport after the
+    /// header, the greeting, the hint line, and the card.
+    ///
+    /// Clamped at both ends. Below 280 the bubbles are too small for a child's
+    /// finger, and scrolling a little is the better failure. Above 420 it
+    /// stops looking like a ring and starts looking like a layout.
+    static func orbitSide(in viewport: CGSize) -> CGFloat {
+        let greetingHeight: CGFloat = 76
+        let hintHeight: CGFloat = 28
+        let progressHeight: CGFloat = 92
+        let gaps = AppSpacing.md * 3 + AppSpacing.sm
+
+        let byWidth = viewport.width - AppSpacing.sm * 2
+        let byHeight = viewport.height
+            - HomeHeader.approximateHeight
+            - greetingHeight - hintHeight - progressHeight - gaps
+
+        return min(max(min(byWidth, byHeight), 280), 420)
+    }
+
     private var greeting: some View {
-        HStack(alignment: .top, spacing: AppSpacing.md) {
-            VStack(alignment: .leading, spacing: AppSpacing.xs) {
-                // Isolated: a name is arbitrary text of unknown direction, and
-                // dropping one unmarked into an RTL sentence lets bidi reorder
-                // it against the "!" — a Latin name rendered mangled next to
-                // the greeting.
-                Text("أهلاً \(child.name.bidiIsolated)! 👋")
+        VStack(spacing: AppSpacing.xs) {
+            HStack(spacing: AppSpacing.sm) {
+                Text("مرحبًا يا بطل!")
                     .font(AppTypography.title)
-                    .foregroundStyle(AppColors.ink)
-                Text(Self.greetingSubtitle())
-                    .font(AppTypography.callout)
-                    .foregroundStyle(AppColors.inkSoft)
+                    .foregroundStyle(AppColors.tealDeep)
+
+                Image(systemName: AppIcons.star)
+                    .font(AppTypography.icon(.feature))
+                    .foregroundStyle(AppColors.amber)
+                    .accessibilityHidden(true)
             }
 
-            Spacer(minLength: 0)
-
-            Button {
-                session.deselectChild()
-            } label: {
-                AvatarView(avatar: child.avatar, size: 48)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(Text("تبديل الطفل"))
+            Text("ماذا تتعلم اليوم مع أنيس؟")
+                .font(AppTypography.callout)
+                .foregroundStyle(AppColors.inkSoft)
         }
-        .padding(.top, AppSpacing.sm)
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
     }
 
     /// "درسان متبقيان لإكمال مستواك" — but only when that is true.
@@ -119,16 +196,6 @@ struct HomeView: View {
         case 1:  return "درس واحد متبقٍ لإكمال مستواك 🎯"
         case 2:  return "درسان متبقيان لإكمال مستواك 🎯"
         default: return "\(remaining.arabicCount) دروس متبقية لإكمال مستواك 🎯"
-        }
-    }
-
-    private static func greetingSubtitle() -> String {
-        let hour = AppLocale.calendar.component(.hour, from: .now)
-        switch hour {
-        case 5..<12:  return "صباح الخير! جاهز لتتعلم شيئًا جديدًا؟"
-        case 12..<17: return "جاهز لتتعلم شيئًا جديدًا اليوم؟"
-        case 17..<21: return "مساء الخير! وقت قصة قبل النوم؟"
-        default:      return "وقت متأخر — درس قصير ثم ننام 🌙"
         }
     }
 
@@ -151,11 +218,14 @@ struct HomeView: View {
 }
 
 #Preview {
-    HomeView(child: Child(
-        id: "c", parentId: "p", name: "سارة", age: 8,
+    let session = AppSession(auth: MockAuthService())
+    return HomeView(child: Child(
+        id: "c", parentId: "p", name: "ليان", age: 8,
         avatar: .cat, level: .intermediate,
-        points: 1240, streakDays: 7, levelProgress: 0.6
+        points: 320, streakDays: 7, levelProgress: 0.65
     ))
-    .environmentObject(AppSession(auth: MockAuthService()))
+    .environmentObject(session)
+    .environmentObject(session.entitlements)
+    .environmentObject(StoreService())
     .aneesRightToLeft()
 }

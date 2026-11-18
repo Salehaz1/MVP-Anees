@@ -130,6 +130,14 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         except Exception:
             logger.exception("curated questions failed to load")
 
+        # App Store verification. None when APPLE_BUNDLE_ID is unset: the
+        # subscription endpoints then answer 503 apple_not_configured and
+        # everything else works as before.
+        from app.services.apple_verifier import build_status_source, build_verifier
+
+        app.state.apple_verifier = build_verifier(settings)
+        app.state.apple_status_source = build_status_source(settings)
+
         missing = settings.missing_secrets()
         if missing:
             # Logged, not raised. A container that exits instantly on a missing
@@ -186,7 +194,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             allow_origins=settings.cors_origins,
             allow_credentials=True,
             allow_methods=["GET", "POST", "PATCH", "DELETE"],
-            allow_headers=["Authorization", "Content-Type"],
+            allow_headers=["Authorization", "Content-Type", "Idempotency-Key"],
         )
 
     app.add_exception_handler(AneesError, anees_error_handler)

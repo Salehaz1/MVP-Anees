@@ -21,6 +21,9 @@ final class ReadingViewModel: ActivityViewModel {
 
     private let api: AneesAPI
     private let childId: String
+    /// One Idempotency-Key per new passage, and per passage's questions.
+    private let passageKey = ActionKey()
+    private let questionsKey = ActionKey()
     private var startedAt: Date?
 
     init(api: AneesAPI, childId: String) {
@@ -47,8 +50,8 @@ final class ReadingViewModel: ActivityViewModel {
         passage = .loading
         startedAt = .now
 
-        let loaded = await attempt {
-            try await api.generatePassage(childId: childId)
+        let loaded = await metered(passageKey, fingerprint: "passage") { key in
+            try await api.generatePassage(childId: childId, idempotencyKey: key)
         }
         switch loaded {
         case .success(let value): passage = .loaded(value)
@@ -61,8 +64,8 @@ final class ReadingViewModel: ActivityViewModel {
         stage = .answering
         questions = .loading
 
-        let loaded = await attempt {
-            try await api.readingQuestions(childId: childId, storyId: storyId)
+        let loaded = await metered(questionsKey, fingerprint: storyId) { key in
+            try await api.readingQuestions(childId: childId, storyId: storyId, idempotencyKey: key)
         }
         switch loaded {
         case .success(let value):

@@ -471,5 +471,177 @@ begin
     raise notice 'pass  best_game_accuracy takes the maximum, not the mean';
 end $$;
 
+-- ----------------------------------------------------------------------------
+--  لوحة التقدم — migration 0006
+-- ----------------------------------------------------------------------------
+
+-- Every child has a number, no two share one, and it cannot be changed.
+do $$
+declare n int; distinct_n int; first_number bigint;
+begin
+    select count(*), count(distinct child_number), min(child_number)
+      into n, distinct_n, first_number from children;
+    assert n = distinct_n, 'two children share a child_number';
+    assert first_number >= 1001, format('numbers should start at 1001, saw %s', first_number);
+
+    begin
+        update children set child_number = 7 where id = 'aaaaaaaa-0000-0000-0000-000000000001';
+        raise exception 'child_number was changed';
+    exception when generated_always then
+        null;
+    end;
+
+    raise notice 'pass  every child has a unique number that cannot be edited';
+end $$;
+
+-- A number is never handed out twice, even after the child holding it is gone.
+do $$
+declare
+    parent uuid := '11111111-1111-1111-1111-111111111111';
+    gone bigint; next_number bigint; removed uuid;
+begin
+    insert into children (parent_id, name, age) values (parent, 'مؤقت', 7)
+        returning id, child_number into removed, gone;
+    insert into daily_progress (child_id, day, seconds_spent) values (removed, current_date, 90);
+    insert into child_insights (child_id, payload, evidence_hash) values (removed, '{}', 'x');
+
+    delete from children where id = removed;
+
+    assert not exists (select 1 from daily_progress where child_id = removed),
+        'a deleted child left daily_progress rows behind';
+    assert not exists (select 1 from child_insights where child_id = removed),
+        'a deleted child left a stored summary behind';
+
+    insert into children (parent_id, name, age) values (parent, 'جديد', 7)
+        returning id, child_number into removed, next_number;
+    assert next_number > gone,
+        format('number %s was reused after a delete (next was %s)', gone, next_number);
+    delete from children where id = removed;
+
+    raise notice 'pass  deleting a child removes their stats and retires their number';
+end $$;
+
+-- Measured time: adds seconds to the day, and nothing else.
+-- As the service role: since 0010 only the backend may call these functions
+-- (a parent's token is refused — checked in the next block).
+begin;
+set local role service_role;
+
+do $$
+declare
+    child uuid := 'aaaaaaaa-0000-0000-0000-000000000001';
+    before_points int; after_points int; before_streak int; after_streak int;
+    secs int; mins int; done int; kinds activity_kind[];
+    -- Earlier checks in this file have already put time on today's row.
+    base_secs int; base_done int;
+begin
+    select points, streak_days into before_points, before_streak from children where id = child;
+    select coalesce(max(seconds_spent), 0), coalesce(max(activities_completed), 0)
+      into base_secs, base_done
+      from daily_progress where child_id = child and day = current_date;
+
+    perform add_child_time(child, 'pronunciation', 40);
+    perform add_child_time(child, 'pronunciation', 50);
+
+    select seconds_spent, minutes_spent, activities_completed, modules
+      into secs, mins, done, kinds
+      from daily_progress where child_id = child and day = current_date;
+    assert secs = base_secs + 90, format('expected 90 more seconds, got %s', secs - base_secs);
+    assert mins = ceil(secs / 60.0), format('minutes should be the seconds rounded up, got %s', mins);
+    assert done = base_done, 'time alone must not count as a completed activity';
+    assert (select count(*) from unnest(kinds) k where k = 'pronunciation') = 1,
+        'the activity should be listed once';
+
+    select points, streak_days into after_points, after_streak from children where id = child;
+    assert after_points = before_points, 'time alone must not add points';
+    assert after_streak = before_streak, 'time alone must not move the streak';
+
+    -- A phone left open: one call counts for thirty minutes at most.
+    perform add_child_time(child, 'game', 99999);
+    select seconds_spent into secs from daily_progress where child_id = child and day = current_date;
+    assert secs = base_secs + 90 + 1800,
+        format('a single call should cap at 1800 seconds, added %s', secs - base_secs - 90);
+
+    -- Completing an activity still counts, and keeps the seconds it found.
+    perform touch_child_activity(child, 'writing', 10);
+    select seconds_spent, activities_completed into secs, done
+      from daily_progress where child_id = child and day = current_date;
+    assert secs = base_secs + 90 + 1800 and done = base_done + 1,
+        'touch_child_activity should add an activity and no time';
+
+    raise notice 'pass  measured time is per child, capped, and earns nothing by itself';
+end $$;
+rollback;
+
+-- A parent's token reaches neither function — not for another family's child,
+-- and since 0010 not for their own either: points and time are the backend's
+-- to award.
+begin;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', true);
+
+do $$
+declare
+    child uuid := 'aaaaaaaa-0000-0000-0000-000000000001';
+    other uuid := 'bbbbbbbb-0000-0000-0000-000000000002';
+begin
+    begin
+        perform add_child_time(other, 'reading', 60);
+        raise exception 'time was added to another parent''s child';
+    exception when insufficient_privilege then
+        null;
+    end;
+
+    begin
+        perform touch_child_activity(other, 'reading', 50);
+        raise exception 'points were added to another parent''s child';
+    exception when insufficient_privilege then
+        null;
+    end;
+
+    begin
+        perform touch_child_activity(child, 'game', 1000000);
+        raise exception 'a parent awarded their own child points directly';
+    exception when insufficient_privilege then
+        null;
+    end;
+
+    begin
+        perform add_child_time(child, 'game', 600);
+        raise exception 'a parent added time to their own child directly';
+    exception when insufficient_privilege then
+        null;
+    end;
+
+    raise notice 'pass  a parent''s token cannot add points or time, even to their own child';
+end $$;
+rollback;
+
+-- The stored summary: a parent reaches their own child's and no one else's.
+begin;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', true);
+
+do $$
+declare n int;
+begin
+    insert into child_insights (child_id, payload, evidence_hash)
+    values ('aaaaaaaa-0000-0000-0000-000000000001', '{"child_strengths":["أحسنت"]}', 'h1');
+
+    begin
+        insert into child_insights (child_id, payload, evidence_hash)
+        values ('bbbbbbbb-0000-0000-0000-000000000002', '{}', 'h2');
+        raise exception 'a summary was written for another parent''s child';
+    exception when insufficient_privilege then
+        null;
+    end;
+
+    select count(*) into n from child_insights;
+    assert n = 1, format('expected to see 1 stored summary, saw %s', n);
+
+    raise notice 'pass  a stored summary is readable and writable only by the child''s parent';
+end $$;
+rollback;
+
 \echo ''
 \echo 'PASS — all RLS, constraint, and trigger checks passed.'

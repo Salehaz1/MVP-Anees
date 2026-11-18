@@ -22,11 +22,13 @@ extension AneesAPI {
     func post<Response: Decodable>(
         _ path: String,
         query: [URLQueryItem] = [],
-        body: some Encodable
+        body: some Encodable,
+        idempotencyKey: String? = nil
     ) async throws -> Response {
         try await send(
             method: "POST", path: path, query: query,
-            body: try JSONEncoder.api.encode(body), authenticated: true
+            body: try JSONEncoder.api.encode(body), authenticated: true,
+            idempotencyKey: idempotencyKey
         )
     }
 
@@ -37,10 +39,12 @@ extension AneesAPI {
         path: String,
         query: [URLQueryItem],
         body: Data?,
-        authenticated: Bool
+        authenticated: Bool,
+        idempotencyKey: String? = nil
     ) async throws -> Response {
         var request = try await makeRequest(
-            method: method, path: path, query: query, authenticated: authenticated
+            method: method, path: path, query: query, authenticated: authenticated,
+            idempotencyKey: idempotencyKey
         )
         if let body {
             request.httpBody = body
@@ -60,10 +64,12 @@ extension AneesAPI {
         fileField: String,
         filename: String,
         mimeType: String,
-        data: Data
+        data: Data,
+        idempotencyKey: String? = nil
     ) async throws -> Response {
         var request = try await makeRequest(
-            method: "POST", path: path, query: [], authenticated: true
+            method: "POST", path: path, query: [], authenticated: true,
+            idempotencyKey: idempotencyKey
         )
 
         let boundary = "anees.\(UUID().uuidString)"
@@ -99,7 +105,8 @@ extension AneesAPI {
     // MARK: - Plumbing
 
     private func makeRequest(
-        method: String, path: String, query: [URLQueryItem], authenticated: Bool
+        method: String, path: String, query: [URLQueryItem], authenticated: Bool,
+        idempotencyKey: String? = nil
     ) async throws -> URLRequest {
         let url = baseURL
             .appendingPathComponent("api/v1")
@@ -123,6 +130,16 @@ extension AneesAPI {
                 throw APIError.unauthenticated
             }
             request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        }
+
+        // Metered endpoints (stories, reading, writing, pronunciation,
+        // handwriting, the word game) require one; the backend ignores it
+        // elsewhere. The caller passes the key of the user's action
+        // (`ActionKey`), so a retry after a lost response carries the same key
+        // and gets the first result back instead of a second charge. A request
+        // with no action key gets a fresh one.
+        if method == "POST" {
+            request.setValue(idempotencyKey ?? UUID().uuidString, forHTTPHeaderField: "Idempotency-Key")
         }
 
         return request

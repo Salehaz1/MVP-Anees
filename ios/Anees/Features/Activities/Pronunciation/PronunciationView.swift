@@ -10,6 +10,8 @@ final class PronunciationViewModel: ActivityViewModel {
 
     private let api: AneesAPI
     private let childId: String
+    /// One Idempotency-Key per recording, kept across retries of it.
+    private let evaluateKey = ActionKey()
 
     init(api: AneesAPI, childId: String) {
         self.api = api
@@ -46,9 +48,9 @@ final class PronunciationViewModel: ActivityViewModel {
         guard let letter = selectedLetter else { return }
         result = .loading
 
-        let scored = await attempt {
+        let scored = await metered(evaluateKey, fingerprint: "\(letter)|\(wav.actionFingerprint)") { key in
             try await api.evaluatePronunciation(
-                childId: childId, targetLetter: letter, wav: wav
+                childId: childId, targetLetter: letter, wav: wav, idempotencyKey: key
             )
         }
         switch scored {

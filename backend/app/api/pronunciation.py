@@ -9,6 +9,8 @@ from app.core.security import CurrentUser, current_user
 from app.ml.pronunciation import ARABIC_LETTERS
 from app.models import AneesModel
 from app.services.base import service_context
+from app.services.credit_service import FeatureGate, feature_gate, no_replay, ref, ref_id
+from app.services.entitlement_service import Feature, Operation
 from app.services.pronunciation_service import PronunciationService
 
 router = APIRouter(prefix="/pronunciation", tags=["pronunciation"])
@@ -84,6 +86,7 @@ async def evaluate(
     target_letter: str = Form(...),
     audio: UploadFile = File(...),
     user: CurrentUser = Depends(current_user),
+    gate: FeatureGate = Depends(feature_gate),
 ) -> PronunciationResult:
     """Scores a recording of a single letter.
 
@@ -93,7 +96,15 @@ async def evaluate(
     service = PronunciationService(
         service_context(request, user), request.app.state.pronunciation
     )
-    feedback = await service.evaluate(child_id, target_letter, await audio.read())
+    audio_bytes = await audio.read()
+    feedback = await gate.run(
+        child_id=child_id,
+        feature=Feature.PRONUNCIATION,
+        operation=Operation.PRONUNCIATION_ANALYSIS,
+        work=lambda: service.evaluate(child_id, target_letter, audio_bytes),
+        result_ref=lambda f: ref("pronunciation_attempt", f.attempt_id),
+        replay=lambda r: service.replay(child_id, ref_id(r, "pronunciation_attempt")),
+    )
     result = feedback.result
 
     return PronunciationResult(

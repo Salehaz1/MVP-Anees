@@ -37,16 +37,28 @@ struct ActivityFailure: Error, Equatable {
     let canRetry: Bool
     /// The session is gone. The screen must not offer a retry; the app signs out.
     let requiresSignIn: Bool
+    /// The server's stable code, when it sent one.
+    let code: String?
+    /// Not a fault: the plan, the child's pause or a quota stands in the way,
+    /// and only a parent can change that. The screen shows the parent-help
+    /// card instead of a retry, and `message` is safe for a child to read.
+    let block: AccessBlock?
 
     init(_ error: Error) {
         if let api = error as? APIError {
-            message = api.errorDescription ?? "حدث خطأ غير متوقع"
-            canRetry = api.isRetryable
+            let code: String?
+            if case .server(_, let serverCode, _) = api { code = serverCode } else { code = nil }
+            self.code = code
+            block = AccessBlock(code: code, serverMessage: api.errorDescription)
+            message = block?.message ?? api.errorDescription ?? "حدث خطأ غير متوقع"
+            canRetry = block == nil && api.isRetryable
             requiresSignIn = api.requiresReauthentication
         } else {
             message = error.localizedDescription
             canRetry = true
             requiresSignIn = false
+            code = nil
+            block = nil
         }
     }
 
@@ -54,6 +66,8 @@ struct ActivityFailure: Error, Equatable {
         self.message = message
         self.canRetry = canRetry
         self.requiresSignIn = requiresSignIn
+        self.code = nil
+        self.block = nil
     }
 }
 
@@ -76,6 +90,27 @@ class ActivityViewModel: ObservableObject {
             let failure = ActivityFailure(error)
             if failure.requiresSignIn { needsSignIn = true }
             return .failure(failure)
+        }
+    }
+
+    /// A metered request, under the user's action. `work` is given the
+    /// Idempotency-Key: the same one while this action is retried after a
+    /// lost response, a new one once the server has answered. See `ActionKey`.
+    func metered<Value>(
+        _ action: ActionKey,
+        fingerprint: String,
+        _ work: (String) async throws -> Value
+    ) async -> Result<Value, ActivityFailure> {
+        let key = action.key(for: fingerprint)
+        return await attempt {
+            do {
+                let value = try await work(key)
+                action.record(nil)
+                return value
+            } catch {
+                action.record(error)
+                throw error
+            }
         }
     }
 }
