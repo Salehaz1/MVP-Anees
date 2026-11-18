@@ -33,6 +33,8 @@ final class AppSession: ObservableObject {
     private let auth: AuthService
     private let store: SessionStore
     private let defaults: UserDefaults
+    private let urlCache: URLCache
+    private let temporaryDirectory: URL
 
     private var session: AuthSession?
 
@@ -73,11 +75,15 @@ final class AppSession: ObservableObject {
     init(
         auth: AuthService,
         store: SessionStore = KeychainSessionStore(),
-        defaults: UserDefaults = .standard
+        defaults: UserDefaults = .standard,
+        urlCache: URLCache = .shared,
+        temporaryDirectory: URL = FileManager.default.temporaryDirectory
     ) {
         self.auth = auth
         self.store = store
         self.defaults = defaults
+        self.urlCache = urlCache
+        self.temporaryDirectory = temporaryDirectory
     }
 
     // MARK: - Launch
@@ -130,6 +136,49 @@ final class AppSession: ObservableObject {
         parent = nil
         children = []
         entitlements.clear()
+        phase = .unauthenticated
+    }
+
+    // MARK: - Account deletion
+
+    /// What the gated deletion screen needs. `store` is the app's StoreKit
+    /// service, which is not owned here.
+    func accountDeletionContext(store: StoreService) -> AccountDeletionContext {
+        AccountDeletionContext(
+            api: api,
+            childNames: children.map(\.name),
+            deviceHasSubscription: { await store.hasCurrentSubscription() },
+            purgeLocalData: { [weak self] in
+                self?.purgeLocalAccountData()
+                store.clearAccountState()
+            },
+            finish: { [weak self] in self?.completeAccountDeletion() }
+        )
+    }
+
+    /// Removes everything this device keeps about the deleted family: the
+    /// session in the Keychain, entitlements, the games' records for every
+    /// child, cached server responses and any recording left in the
+    /// temporary folder. The phase is unchanged, so the "حُذف حسابك" screen
+    /// stays up; `completeAccountDeletion` then leaves for sign-in.
+    ///
+    /// Kept: whether the introduction was seen and whether the orbit was
+    /// turned once — about the device, not the family.
+    func purgeLocalAccountData() {
+        try? store.clear()
+        entitlements.clear()
+        GamesProgress.removeAllRecords(defaults: defaults)
+        urlCache.removeAllCachedResponses()
+        AudioRecorder.removeLeftoverRecordings(in: temporaryDirectory)
+    }
+
+    /// After the server deleted the account. No call to Supabase's sign-out:
+    /// the account and every session of it are already gone.
+    func completeAccountDeletion() {
+        purgeLocalAccountData()
+        session = nil
+        parent = nil
+        children = []
         phase = .unauthenticated
     }
 

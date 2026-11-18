@@ -32,6 +32,7 @@
 		3849F7C8A49CBA98376A8D14 /* EntitlementStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = D029894AF8D9841C0AAB8BFC /* EntitlementStore.swift */; };
 		397652A253CDC5B98DDE7762 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 5974559C808AA4756E4867C9 /* Assets.xcassets */; };
 		3CF50EEE16377CE48068ECAA /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A7A4D938B99357412B1C768 /* RootView.swift */; };
+		40638E341947EB6C2F79C22F /* AccountDeletionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE0B27EC11100E1890F0D8DE /* AccountDeletionTests.swift */; };
 		41B566D9B665BBB402CC645B /* RegisterView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4DFEF7E0B186D6ADC080861E /* RegisterView.swift */; };
 		431FA23A7D98058EFC6CB124 /* Avatar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D32E2C65D9FB3EC53F610A6 /* Avatar.swift */; };
 		44860AB439A7640005999EFD /* AppTypography.swift in Sources */ = {isa = PBXBuildFile; fileRef = 484AE741287E468AD5C02A4C /* AppTypography.swift */; };
@@ -39,6 +40,7 @@
 		4697A03E5A5187697319C7E7 /* AppMotion.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2E394931D17AACD50F097A3 /* AppMotion.swift */; };
 		473C1104CE83F9D796AC3BAD /* AppLocaleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4119CA9AE5745CC405A2017 /* AppLocaleTests.swift */; };
 		47412D50832FAD3FA45C9AC3 /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2EF64FDED66DC0AD6AAEEA3D /* OnboardingView.swift */; };
+		475C0B3D9DA741D152D194C6 /* DeleteAccountViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 60114CC46173B2545EE49E35 /* DeleteAccountViewModel.swift */; };
 		47BC7244A8BE4C426ACB6CF1 /* HarakatGame.swift in Sources */ = {isa = PBXBuildFile; fileRef = EBB5C2B15E12EE7DBDE4F18D /* HarakatGame.swift */; };
 		4C9BCC14DFAAE5AD2FD88489 /* AppLocale.swift in Sources */ = {isa = PBXBuildFile; fileRef = 822E55FFE55B068C4938E4ED /* AppLocale.swift */; };
 		4CF647E3742DFFB5E40C43BC /* GamesDestination.swift in Sources */ = {isa = PBXBuildFile; fileRef = 791612EB88D80EC9D8869DAC /* GamesDestination.swift */; };
@@ -52,6 +54,7 @@
 		5C85C053EAA30D1BB7C6E031 /* ChooseActiveChildrenView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C503F6E2B6B9311F23CD3B8 /* ChooseActiveChildrenView.swift */; };
 		5F82C9688C8EF73E2D110DD5 /* WeekChart.swift in Sources */ = {isa = PBXBuildFile; fileRef = 97C5D5A61713F677E84FEB2D /* WeekChart.swift */; };
 		60833F414CAF8A346A8F5093 /* LearningLevel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22A870607D58105395001D67 /* LearningLevel.swift */; };
+		60CB77E747B2799ABA8988C8 /* AccountDeletionScreenshots.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7E687830C1943D0208639DD /* AccountDeletionScreenshots.swift */; };
 		63823ECC2F1AEFE762CA52BB /* GamesEntry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0286DFE94797A6355DC85CD4 /* GamesEntry.swift */; };
 		64BEC7D43D411F17AB8DC458 /* GamesTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC989F32048C17BF067D8B3F /* GamesTheme.swift */; };
 		64F74D74A95805D5D1F4787F /* ParentGatedSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5562588425914D0FBD02A2B /* ParentGatedSheet.swift */; };
@@ -94,6 +97,7 @@
 		C5DBCE846B8E2A34D6F893B2 /* AppColors.swift in Sources */ = {isa = PBXBuildFile; fileRef = 386029DBCC17A740E34E7F4B /* AppColors.swift */; };
 		C63B52C37A7ABDEC4E8941BB /* ActivityState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 563FE7450D07446BA58492AE /* ActivityState.swift */; };
 		C70AA276C6CCF4D1572A6B27 /* OrbitModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C70E1E9BD05A2C247ED5A4E /* OrbitModel.swift */; };
+		C8BFD4618F5162D4DF25F15B /* DeleteAccountView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 11A17E2105CFDA67EE4B56C4 /* DeleteAccountView.swift */; };
 		CA5E4273C38C919FC9C319FD /* GameView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0A2A33BD7555F1836D1E52A /* GameView.swift */; };
 		CAF0A3119419C33D3A7FFDD9 /* LetterSpeaker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 75B805D208BADB833ECE9055 /* LetterSpeaker.swift */; };
 		CC042C5354B967099F4C5275 /* AppControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 395F4E457FE3947BC57E8565 /* AppControls.swift */; };
@@ -108,6 +112,7 @@
 		E2639AA887660B81A54BFDC7 /* LoginView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1E7A4EB9875BCBB43FA9799 /* LoginView.swift */; };
 		E3F3E423DF9D2B030DE14DD6 /* LetterScrambleGame.swift in Sources */ = {isa = PBXBuildFile; fileRef = 54682B0004E8F2AA7E889940 /* LetterScrambleGame.swift */; };
 		E40521D17ECF1F9C68AA096B /* quota-wording.json in Resources */ = {isa = PBXBuildFile; fileRef = A3613EC6142194A62A520339 /* quota-wording.json */; };
+		E7437EC1F77AA58F2F15B73A /* AneesAPIAccount.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2A7FA0D3A8C72392B8822D7 /* AneesAPIAccount.swift */; };
 		E78F4C67D1BF0A802C3A8DCC /* WordMemoryGame.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8338491D32B864B023559491 /* WordMemoryGame.swift */; };
 		E86805C777F4F7F0E7A4E2F9 /* AppCards.swift in Sources */ = {isa = PBXBuildFile; fileRef = 316E837B620C61B4591B8140 /* AppCards.swift */; };
 		E89771168D5A6BB2ECB59630 /* AneesAPISubscription.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51065C1996A4D4276194BE3D /* AneesAPISubscription.swift */; };
@@ -155,6 +160,7 @@
 		0A7A4D938B99357412B1C768 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
 		0D32E2C65D9FB3EC53F610A6 /* Avatar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Avatar.swift; sourceTree = "<group>"; };
 		0D3708BB2B6BD51F3E2A86CD /* SubscriptionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubscriptionTests.swift; sourceTree = "<group>"; };
+		11A17E2105CFDA67EE4B56C4 /* DeleteAccountView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeleteAccountView.swift; sourceTree = "<group>"; };
 		1233CEBC110543510B1BE811 /* ParentPlanSections.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ParentPlanSections.swift; sourceTree = "<group>"; };
 		14739DF5A1D96CF7E44A005D /* AuthComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthComponents.swift; sourceTree = "<group>"; };
 		14C64B2F9D5FF76A9A0FB27E /* AneesAPI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AneesAPI.swift; sourceTree = "<group>"; };
@@ -199,6 +205,7 @@
 		5BC4A1E8C4DCB50E407E30D4 /* AppIcons.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppIcons.swift; sourceTree = "<group>"; };
 		5C70E1E9BD05A2C247ED5A4E /* OrbitModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrbitModel.swift; sourceTree = "<group>"; };
 		5F68B6D2E88777E195A7296E /* OrbitModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrbitModelTests.swift; sourceTree = "<group>"; };
+		60114CC46173B2545EE49E35 /* DeleteAccountViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeleteAccountViewModel.swift; sourceTree = "<group>"; };
 		61FB7EED875F64EA1903EC7A /* ValidationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ValidationTests.swift; sourceTree = "<group>"; };
 		62139EB97797BA91F7BF8A14 /* Debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Debug.xcconfig; sourceTree = "<group>"; };
 		65AEF4B0D8A1E4C8B7F5D902 /* ModuleIllustration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModuleIllustration.swift; sourceTree = "<group>"; };
@@ -244,6 +251,7 @@
 		AA438BAC4B7993F284D5381C /* AppCornerRadius.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppCornerRadius.swift; sourceTree = "<group>"; };
 		AEBFF4F8E00F9DE0A2325232 /* HomeHeader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeHeader.swift; sourceTree = "<group>"; };
 		B0733EE7DB0C0798AD1C5A74 /* SplashView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SplashView.swift; sourceTree = "<group>"; };
+		B2A7FA0D3A8C72392B8822D7 /* AneesAPIAccount.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AneesAPIAccount.swift; sourceTree = "<group>"; };
 		B3BF42FEC47D5C797E7C28EF /* GamesCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GamesCatalog.swift; sourceTree = "<group>"; };
 		B3C28EA06084E5582F1D194A /* StoryCreateView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoryCreateView.swift; sourceTree = "<group>"; };
 		B58D09B9C1772434FD3B1E1E /* AneesUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = AneesUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -254,6 +262,7 @@
 		C4641D618D5F32FB5931DE5C /* AppSessionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSessionTests.swift; sourceTree = "<group>"; };
 		CA24C5077DDAC3328EEDE251 /* AneesUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AneesUITests.swift; sourceTree = "<group>"; };
 		CA57F4D15DD4025FA8CE46E0 /* DesignSystemGallery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignSystemGallery.swift; sourceTree = "<group>"; };
+		CE0B27EC11100E1890F0D8DE /* AccountDeletionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountDeletionTests.swift; sourceTree = "<group>"; };
 		CE73FF0936AF6AC1F5CF57C3 /* ParentDashboardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ParentDashboardView.swift; sourceTree = "<group>"; };
 		D029894AF8D9841C0AAB8BFC /* EntitlementStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EntitlementStore.swift; sourceTree = "<group>"; };
 		D03D43FBE3A105E280F89271 /* MockAuthService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MockAuthService.swift; sourceTree = "<group>"; };
@@ -273,6 +282,7 @@
 		EC989F32048C17BF067D8B3F /* GamesTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GamesTheme.swift; sourceTree = "<group>"; };
 		EEE6562DAA1582E06CA75A0A /* WritingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WritingView.swift; sourceTree = "<group>"; };
 		F02C56D2E718D58D90FC955A /* SubscriptionScreenshots.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubscriptionScreenshots.swift; sourceTree = "<group>"; };
+		F7E687830C1943D0208639DD /* AccountDeletionScreenshots.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountDeletionScreenshots.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -431,6 +441,15 @@
 			path = Harakat;
 			sourceTree = "<group>";
 		};
+		5FC25F885D2C9C0715F63636 /* Account */ = {
+			isa = PBXGroup;
+			children = (
+				11A17E2105CFDA67EE4B56C4 /* DeleteAccountView.swift */,
+				60114CC46173B2545EE49E35 /* DeleteAccountViewModel.swift */,
+			);
+			path = Account;
+			sourceTree = "<group>";
+		};
 		65BF4C39B043625B340F4B27 /* StoreKit */ = {
 			isa = PBXGroup;
 			children = (
@@ -536,6 +555,8 @@
 		A0C369E6A5AD74C784192329 /* AneesTests */ = {
 			isa = PBXGroup;
 			children = (
+				F7E687830C1943D0208639DD /* AccountDeletionScreenshots.swift */,
+				CE0B27EC11100E1890F0D8DE /* AccountDeletionTests.swift */,
 				07129089004C5F81B954EAC4 /* ActionKeyTests.swift */,
 				A4119CA9AE5745CC405A2017 /* AppLocaleTests.swift */,
 				C4641D618D5F32FB5931DE5C /* AppSessionTests.swift */,
@@ -657,6 +678,7 @@
 			isa = PBXGroup;
 			children = (
 				0A7A4D938B99357412B1C768 /* RootView.swift */,
+				5FC25F885D2C9C0715F63636 /* Account */,
 				03914DBD503FAC52E490693C /* Achievements */,
 				27F6DEF00D9D99FB94976585 /* Activities */,
 				F8B9843F54B4980FAC613034 /* Auth */,
@@ -691,6 +713,7 @@
 			children = (
 				33DE26441A04FFA6A7CE9C6B /* ActionKey.swift */,
 				14C64B2F9D5FF76A9A0FB27E /* AneesAPI.swift */,
+				B2A7FA0D3A8C72392B8822D7 /* AneesAPIAccount.swift */,
 				4CF60704EAEA7DA7FA5E1EF3 /* AneesAPIModels.swift */,
 				51065C1996A4D4276194BE3D /* AneesAPISubscription.swift */,
 				39BE2843340CAA43517F9115 /* AneesAPITransport.swift */,
@@ -890,6 +913,8 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				60CB77E747B2799ABA8988C8 /* AccountDeletionScreenshots.swift in Sources */,
+				40638E341947EB6C2F79C22F /* AccountDeletionTests.swift in Sources */,
 				2F99766AE75F280956C76894 /* ActionKeyTests.swift in Sources */,
 				473C1104CE83F9D796AC3BAD /* AppLocaleTests.swift in Sources */,
 				DD01420C6E7C78D06CC8653B /* AppSessionTests.swift in Sources */,
@@ -917,6 +942,7 @@
 				C63B52C37A7ABDEC4E8941BB /* ActivityState.swift in Sources */,
 				B4DED15A9A1364080428934E /* ActivityTimer.swift in Sources */,
 				A20CD78CC6691E0AA03E079B /* AneesAPI.swift in Sources */,
+				E7437EC1F77AA58F2F15B73A /* AneesAPIAccount.swift in Sources */,
 				8CEFEAC7C9BEEA3D47B9DB4E /* AneesAPIModels.swift in Sources */,
 				E89771168D5A6BB2ECB59630 /* AneesAPISubscription.swift in Sources */,
 				0CCFE7346C16D29D6FB193FB /* AneesAPITransport.swift in Sources */,
@@ -951,6 +977,8 @@
 				2659DE14628D5F31E86DF32E /* CreditsView.swift in Sources */,
 				0E4BBB4C9BB1BCE84CFA64C3 /* DashboardModel.swift in Sources */,
 				ECB62E5D50349F0B7C2A567E /* DashboardView.swift in Sources */,
+				C8BFD4618F5162D4DF25F15B /* DeleteAccountView.swift in Sources */,
+				475C0B3D9DA741D152D194C6 /* DeleteAccountViewModel.swift in Sources */,
 				536DBB58365132D0EDD4B4ED /* DesignSystemGallery.swift in Sources */,
 				3849F7C8A49CBA98376A8D14 /* EntitlementStore.swift in Sources */,
 				16A69AFCE9B418F4AA825951 /* ForgotPasswordView.swift in Sources */,

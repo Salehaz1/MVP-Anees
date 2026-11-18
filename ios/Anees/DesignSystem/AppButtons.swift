@@ -108,6 +108,34 @@ struct TertiaryButtonStyle: ButtonStyle {
     }
 }
 
+// MARK: - Destructive
+
+/// The one button that deletes something for good — "حذف الحساب نهائيًا".
+/// Red, so it never reads as the screen's usual coral "next step".
+struct DestructiveButtonStyle: ButtonStyle {
+    var isEnabled: Bool = true
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(AppTypography.button)
+            .foregroundStyle(AppColors.onBrand)
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity)
+            .frame(minHeight: AppSpacing.primaryButtonHeight)
+            .padding(.vertical, AppSpacing.xs)
+            .background(
+                RoundedRectangle(cornerRadius: AppCornerRadius.button, style: .continuous)
+                    .fill(isEnabled ? (configuration.isPressed ? AppColors.errorDeep : AppColors.error) : AppColors.inkFaint)
+            )
+            .appShadow(isEnabled ? .medium : .soft)
+            .scaleEffect(configuration.isPressed ? 0.97 : 1.0)
+            .appAnimation(AppMotion.press, value: configuration.isPressed, reduceMotion: reduceMotion)
+            .contentShape(Rectangle())
+    }
+}
+
 // MARK: - Icon
 
 /// Circular icon-only button — close, replay, record.
@@ -152,6 +180,12 @@ extension ButtonStyle where Self == SecondaryButtonStyle {
 
 extension ButtonStyle where Self == TertiaryButtonStyle {
     static var appTertiary: TertiaryButtonStyle { TertiaryButtonStyle() }
+}
+
+extension ButtonStyle where Self == DestructiveButtonStyle {
+    static func appDestructive(isEnabled: Bool) -> DestructiveButtonStyle {
+        DestructiveButtonStyle(isEnabled: isEnabled)
+    }
 }
 
 extension ButtonStyle where Self == IconButtonStyle {

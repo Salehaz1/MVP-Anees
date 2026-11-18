@@ -56,6 +56,9 @@ struct AppTextField: View {
         /// rather than filling the existing one.
         case newPassword
         case personName
+        /// A word typed to confirm something irreversible ("حذف"): never
+        /// autocorrected into a different word.
+        case confirmationWord
     }
 
     var body: some View {
@@ -132,6 +135,9 @@ private extension View {
             self.textInputAutocapitalization(.words)
                 .autocorrectionDisabled()
                 .textContentType(.name)
+        case .confirmationWord:
+            self.textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
         }
         #else
         self
