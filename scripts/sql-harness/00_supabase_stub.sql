@@ -14,6 +14,24 @@ create table if not exists auth.users (
     created_at          timestamptz not null default now()
 );
 
+-- Supabase Auth's own audit log and PKCE flow state, as the real auth schema
+-- shapes them: no foreign key to users, so they outlive a deleted user unless
+-- purge_auth_traces (migration 0013) removes them.
+create table if not exists auth.audit_log_entries (
+    instance_id  uuid,
+    id           uuid primary key default gen_random_uuid(),
+    payload      json,
+    created_at   timestamptz default now(),
+    ip_address   varchar(64) not null default ''
+);
+
+create table if not exists auth.flow_state (
+    id          uuid primary key default gen_random_uuid(),
+    user_id     uuid,
+    auth_code   text,
+    created_at  timestamptz default now()
+);
+
 -- Supabase derives this from the request JWT. Locally it reads a session GUC so
 -- tests can act as a specific parent: set local request.jwt.claim.sub = '<uuid>'
 create or replace function auth.uid()
