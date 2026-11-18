@@ -12,8 +12,9 @@ from fastapi import APIRouter, Depends, Query, Request
 from pydantic import Field
 
 from app.core.security import CurrentUser, current_user
-from app.models import AneesModel, LearningLevel
+from app.models import ActivityKind, AneesModel, ChildScopedRequest, LearningLevel
 from app.services.achievement_service import AchievementService
+from app.services.insight_service import InsightService, InsightStatus
 from app.services.progress_service import ProgressService
 from app.services.base import service_context
 
@@ -31,6 +32,7 @@ class DailyActivity(AneesModel):
     label: str
     activities: int = Field(ge=0)
     minutes: int = Field(ge=0)
+    seconds: int = Field(default=0, ge=0)
 
 
 class ErrorExample(AneesModel):
@@ -68,6 +70,9 @@ class Achievement(AneesModel):
 
 class ChildProgress(AneesModel):
     child_id: str
+    #: Short, readable, and never reused. `None` only against a database that
+    #: has not had migration 0006.
+    child_number: int | None = None
     name: str
     age: int
     level: LearningLevel
@@ -87,6 +92,36 @@ class ChildProgress(AneesModel):
     common_errors: list[CommonError] = []
     achievements_earned: int = Field(ge=0)
     total_minutes: int = Field(ge=0)
+
+
+class TimeSpentRequest(ChildScopedRequest):
+    """How long an activity was on screen, reported once when it closes."""
+
+    activity: ActivityKind
+    seconds: int = Field(ge=0, le=86_400)
+
+
+class TimeSpentResponse(AneesModel):
+    #: What was actually added. Zero for a mis-tap; capped for a phone left open.
+    recorded_seconds: int = Field(ge=0)
+
+
+class Insights(AneesModel):
+    """The strengths-and-practice summary, for one child.
+
+    `strengths` and `practice` are written to the child. `parent_summary` and
+    `parent_tips` are written to the parent, and the app shows them only behind
+    the parent gate.
+    """
+
+    status: InsightStatus
+    strengths: list[str] = []
+    practice: list[str] = []
+    parent_summary: str | None = None
+    parent_tips: list[str] = []
+    generated_at: datetime | None = None
+    graded_attempts: int = Field(default=0, ge=0)
+    attempts_needed: int = Field(default=0, ge=0)
 
 
 def _module(progress) -> ModuleProgress:
@@ -110,6 +145,7 @@ async def child_progress(
 
     return ChildProgress(
         child_id=data.child_id,
+        child_number=data.child_number,
         name=data.name,
         age=data.age,
         level=LearningLevel(data.level),
@@ -130,6 +166,7 @@ async def child_progress(
             DailyActivity(
                 day=item.day, label=item.label,
                 activities=item.activities, minutes=item.minutes,
+                seconds=item.seconds,
             )
             for item in data.weekly_activity
         ],
@@ -170,3 +207,45 @@ async def achievements(
         )
         for item in items
     ]
+
+
+@router.post("/time", response_model=TimeSpentResponse, summary="Record time spent")
+async def record_time(
+    request: Request,
+    payload: TimeSpentRequest,
+    user: CurrentUser = Depends(current_user),
+) -> TimeSpentResponse:
+    """Adds measured time to one child's day.
+
+    Time only: no points, no streak. Those come from finishing an activity, and
+    are recorded where the activity is graded.
+    """
+    service = ProgressService(service_context(request, user))
+    recorded = await service.record_time(payload.child_id, payload.activity, payload.seconds)
+    return TimeSpentResponse(recorded_seconds=recorded)
+
+
+@router.get("/insights", response_model=Insights, summary="Strengths and practice summary")
+async def insights(
+    request: Request,
+    child_id: str = Query(..., min_length=1),
+    user: CurrentUser = Depends(current_user),
+) -> Insights:
+    """What this child is good at and what to practise next.
+
+    Written by the model from figures the server computed, at most once a day,
+    and stored against the child's id. A child with too little activity gets
+    `not_enough` rather than a paragraph about nothing.
+    """
+    service = InsightService(service_context(request, user))
+    data = await service.insights(child_id)
+    return Insights(
+        status=data.status,
+        strengths=data.strengths,
+        practice=data.practice,
+        parent_summary=data.parent_summary,
+        parent_tips=data.parent_tips,
+        generated_at=data.generated_at,
+        graded_attempts=data.graded_attempts,
+        attempts_needed=data.attempts_needed,
+    )

@@ -202,7 +202,10 @@ class PronunciationService:
                     "target_child": child_id,
                     "kind": ActivityKind.PRONUNCIATION.value,
                     "earned_points": points,
-                    "spent_minutes": 1,
+                    # Time is no longer guessed here. The app times how long
+                    # the activity was on screen and reports it once, through
+                    # POST /progress/time — see ProgressService.record_time.
+                    "spent_minutes": 0,
                 },
             )
         except Exception:

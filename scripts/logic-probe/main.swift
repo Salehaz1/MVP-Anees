@@ -160,20 +160,26 @@ expect("all Arabic", messages.allSatisfy { message in
 
 // ─────────────────────────────────────────────────────────────
 section("Models · LearningModule integrity")
-expectEqual("available count", LearningModule.available.count, 5)
+expectEqual("available count", LearningModule.available.count, 6)
 expect("voiceBuddy excluded", !LearningModule.available.contains(.voiceBuddy))
-// رفيق القراءة is built and its endpoints stay live; it is simply not offered
-// on the home grid. اصنع قصتك covers the same ground for the child.
-expect("reading not offered", !LearningModule.available.contains(.reading))
+// The orbit is designed around six, so رفيق القراءة is offered again. The
+// order is the order round the ring, clockwise from the top.
+expectEqual("reading is at the top of the ring", LearningModule.available.first, .reading)
+expectEqual("ring order", LearningModule.available,
+            [.reading, .pronunciation, .writing, .handwriting, .game, .story])
+expect("every module on the ring has an illustration",
+       LearningModule.available.allSatisfy { ModuleIllustration.layers(for: $0)?.isEmpty == false })
+expect("no module is on the ring twice",
+       Set(LearningModule.available).count == LearningModule.available.count)
 
-section("Models · the tab bar shows only الرئيسية and مكتبتي")
-expectEqual("visible tabs", AppTab.visible.count, 2)
+section("Models · the tab bar shows الرئيسية, مكتبتي and لوحة التقدم")
+expectEqual("visible tabs", AppTab.visible, [.home, .library, .dashboard])
 expectEqual("home first", AppTab.visible.first, .home)
 expect("إنجازاتي hidden", !AppTab.visible.contains(.achievements))
 expect("لوحة الأهل hidden", !AppTab.visible.contains(.parent))
 // The cases stay so HomeView's switch remains exhaustive and putting a tab
 // back is one line, not a re-wiring.
-expectEqual("cases kept", AppTab.allCases.count, 4)
+expectEqual("cases kept", AppTab.allCases.count, 5)
 expect("ids unique", Set(LearningModule.allCases.map(\.id)).count == LearningModule.allCases.count)
 expect("all have Arabic titles", LearningModule.allCases.allSatisfy { module in
     module.title.unicodeScalars.contains { (0x0600...0x06FF).contains($0.value) }
@@ -950,6 +956,707 @@ expect("photo kept when only the letter changes", await handwriting.photo != nil
 await MainActor.run { handwriting.retakePhoto() }
 expect("photo cleared on retake", await handwriting.photo == nil)
 expect("letter cleared on retake", await handwriting.selectedLetter == nil)
+
+/// Like `expect`, but only prints when it fails.
+///
+/// Used by the assertions that run once per word in the bank — eighty passes
+/// scrolling past is noise, and the one failure in the middle of it is what
+/// matters.
+func expectQuiet(_ label: String, _ condition: Bool) {
+    checks += 1
+    if !condition {
+        print("  FAIL  \(label)")
+        failures += 1
+    }
+}
+
+func expectEqualQuiet<T: Equatable>(_ label: String, _ actual: T, _ expected: T) {
+    checks += 1
+    if actual != expected {
+        print("  FAIL  \(label) → got \(actual), expected \(expected)")
+        failures += 1
+    }
+}
+
+// ─────────────────────────────────────────────────────────────
+// 🎮 مجموعة الألعاب
+//
+// The games section never calls the network, so all of its behaviour is pure
+// logic — which makes this the right place to check it, and makes a failure here
+// a real failure rather than a flaky one.
+
+section("الألعاب · Arabic folding and letters")
+expectEqual("harakat stripped", GamesArabic.stripDiacritics("تُفّاح"), "تفاح")
+expectEqual("letters counted without marks", GamesArabic.letters(of: "مَدرَسة").count, 5)
+expectEqual("hamza folds to alef", GamesArabic.fold("أرنب"), "ارنب")
+expectEqual("ta marbuta folds to ha", GamesArabic.fold("زرافة"), "زرافه")
+expectEqual("alef maqsura folds to ya", GamesArabic.fold("حلوى"), "حلوي")
+expect("ا matches أ", GamesArabic.word("أرنب", contains: "ا"))
+expect("ه matches ة", GamesArabic.word("زرافة", contains: "ه"))
+expect("a letter not in the word is not found", !GamesArabic.word("قمر", contains: "ب"))
+expectEqual("alphabet is the 28", GamesArabic.alphabet.count, 28)
+expect("no hamza carriers on the keyboard",
+       !GamesArabic.alphabet.contains { "أإآةىؤئ".contains($0) })
+
+// The four shapes are built with ZWJ, so each is a distinct string and the
+// isolated one is the bare letter.
+let forms = GamesArabic.LetterForm.allCases.map { $0.render("ع") }
+expectEqual("four distinct shapes", Set(forms).count, 4)
+expectEqual("isolated is the bare letter", forms[0], "ع")
+
+section("الألعاب · the word bank holds up")
+expect("bank is populated", GamesWordBank.all.count >= 60)
+expect("no duplicate words",
+       Set(GamesWordBank.all.map(\.text)).count == GamesWordBank.all.count)
+expect("every word has a picture and a hint",
+       GamesWordBank.all.allSatisfy { !$0.emoji.isEmpty && $0.hint.count > 5 })
+// A hint that contains the answer is not a hint. This caught nothing on the
+// first pass and is exactly the mistake a later edit makes.
+expect("no hint gives its own word away",
+       GamesWordBank.all.allSatisfy { !$0.hint.contains($0.text) })
+expect("every word is vowelled",
+       GamesWordBank.all.allSatisfy {
+           GamesArabic.stripDiacritics($0.vowelled) == $0.text
+       })
+
+// كلمتي spells its answer out of the 28 keys, so every length it offers must
+// have words a child could actually type.
+for length in [3, 4, 5] {
+    let pool = GamesWordBank.spellable(length: length)
+    expect("\(length)-letter words for كلمتي (\(pool.count))", pool.count >= 8)
+    expect("\(length)-letter answers are all typeable",
+           pool.allSatisfy { $0.isKeyboardSpellable && $0.letterCount == length })
+}
+// The tile games ask for wider bands.
+for range in [3...4, 4...5, 5...6] {
+    expect("words in \(range.lowerBound)…\(range.upperBound)",
+           GamesWordBank.words(lengthIn: range).count >= 8)
+}
+
+section("كلمتي · repeated letters are marked, not guessed")
+let mark = await MainActor.run { WordGuessModel.mark }
+// The prototype used `find`, which marks the first occurrence and nothing else.
+expectEqual("all in place",
+            mark(Array("فلفل"), Array("فلفل")),
+            [.exact, .exact, .exact, .exact])
+// Guessing three ف against a word holding one must promise exactly one. فلفل
+// would be the wrong word to assert this with — it really does match ف twice,
+// at positions 0 and 2.
+expectEqual("one ف claimed, the rest greyed",
+            mark(Array("ففف"), Array("فيل")),
+            [.exact, .absent, .absent])
+// Guessing ل twice when the answer holds one, and never in its place: the
+// first is amber, the second grey. Promising both is the classic Wordle bug.
+expectEqual("a misplaced letter is claimed once",
+            mark(Array("للف"), Array("فيل")),
+            [.present, .absent, .present])
+// A letter present but misplaced.
+expectEqual("misplaced letter is amber",
+            mark(Array("رمق"), Array("قمر")),
+            [.present, .exact, .present])
+expectEqual("absent letters are grey",
+            mark(Array("بحر"), Array("شمس")),
+            [.absent, .absent, .absent])
+// Two ل in the guess, two in the answer, neither in place.
+expectEqual("both duplicates counted",
+            mark(Array("لفلف"), Array("فلفل")),
+            [.present, .present, .present, .present])
+
+let stars = await MainActor.run { WordGuessModel.stars(forAttempts:) }
+expectEqual("solved first try → 3", stars(1), 3)
+expectEqual("solved on the second → 3", stars(2), 3)
+expectEqual("solved on the fourth → 2", stars(4), 2)
+// A child who gets it on the last guess still gets a star. The shared band
+// function would have given zero, which is why this one is explicit.
+expectEqual("solved on the last → 1", stars(6), 1)
+
+section("رتّب الحروف · the tray is never already the answer")
+let tray = await MainActor.run { LetterScrambleModel.shuffledTray }
+var handedSolved = 0
+for word in GamesWordBank.words(lengthIn: 3...6) {
+    let letters = word.letters
+    // Words made of one repeated letter cannot be shuffled into a different
+    // order; none exist in the bank, and this asserts that too.
+    if tray(letters).map(\.letter) == letters { handedSolved += 1 }
+}
+expectEqual("no word is handed over pre-solved", handedSolved, 0)
+expect("the tray holds every letter",
+       GamesWordBank.words(lengthIn: 3...6).allSatisfy { word in
+           tray(word.letters).map(\.letter).sorted() == word.letters.sorted()
+       })
+
+section("صيد الحروف · distractors are look-alikes, never the target")
+let distractors = await MainActor.run { LetterHuntModel.distractors(for:) }
+expect("the target is never a distractor",
+       GamesArabic.alphabet.allSatisfy { !distractors($0).contains($0) })
+expect("ب is padded with its dotted family",
+       distractors("ب").filter { "تثني".contains($0) }.count >= 9)
+expect("every letter has a full pool",
+       GamesArabic.alphabet.allSatisfy { distractors($0).count >= 27 })
+
+section("مغامرة الحركات · questions are generated, not hand-listed")
+let makePuzzle = await MainActor.run { HarakatModel.puzzle(from:choices:) }
+var generated = 0
+for word in GamesWordBank.all {
+    guard let puzzle = makePuzzle(word, 4) else { continue }
+    generated += 1
+    // The display is the vowelled word minus exactly one mark.
+    expectEqualQuiet("exactly one mark removed",
+                     puzzle.display.unicodeScalars.count,
+                     word.vowelled.unicodeScalars.count - 1)
+    expectQuiet("the answer is on offer", puzzle.options.contains(puzzle.answer))
+    expectQuiet("the answer is one of the four", GamesArabic.harakat.contains(puzzle.answer))
+    expectQuiet("options are distinct", Set(puzzle.options).count == puzzle.options.count)
+    // The tinted letter really is at the offset the view will colour.
+    let characters = Array(puzzle.display)
+    expectQuiet("the highlighted offset is the letter",
+                puzzle.letterOffset < characters.count
+                    && characters[puzzle.letterOffset] == puzzle.letter)
+}
+expect("most of the bank can pose a question (\(generated))", generated >= 60)
+
+// Easy offers three buttons, so a first round is a choice between the three
+// marks a child has actually been taught.
+if let easy = makePuzzle(GamesWordBank.word("قمر")!, 3) {
+    expectEqual("easy offers three", easy.options.count, 3)
+    expect("سكون is held back at easy", !easy.options.contains("\u{0652}"))
+} else {
+    expect("قمر can pose a question", false)
+}
+
+section("الألعاب · stars, and progress that only ever improves")
+expectEqual("a perfect round", gamesStars(forFraction: 1.0), 3)
+expectEqual("nine in ten", gamesStars(forFraction: 0.9), 3)
+expectEqual("two thirds", gamesStars(forFraction: 0.7), 2)
+expectEqual("half", gamesStars(forFraction: 0.5), 1)
+expectEqual("nothing landed", gamesStars(forFraction: 0.0), 0)
+expectEqual("out of range is clamped by the bands", gamesStars(forFraction: 2.0), 3)
+
+let suite = UserDefaults(suiteName: "anees.games.probe")!
+suite.removePersistentDomain(forName: "anees.games.probe")
+let progress = await MainActor.run { GamesProgress(defaults: suite) }
+await MainActor.run {
+    expectEqual("a new device has no stars", progress.totalStars, 0)
+    expect("an unplayed game is marked new", progress.isUnplayed(.wordGuess))
+
+    progress.record(.wordGuess, score: 40, stars: 2)
+    expectEqual("stars recorded", progress.stars(for: .wordGuess), 2)
+    expectEqual("score recorded", progress.bestScore(for: .wordGuess), 40)
+    expect("no longer new", !progress.isUnplayed(.wordGuess))
+
+    // A bad round must not take away what a good one earned.
+    progress.record(.wordGuess, score: 10, stars: 1)
+    expectEqual("a worse round keeps the stars", progress.stars(for: .wordGuess), 2)
+    expectEqual("a worse round keeps the best score", progress.bestScore(for: .wordGuess), 40)
+    expectEqual("rounds still counted", progress.rounds(for: .wordGuess), 2)
+
+    progress.record(.wordGuess, score: 90, stars: 3)
+    expectEqual("a better round replaces both", progress.bestScore(for: .wordGuess), 90)
+    expectEqual("three is the ceiling", progress.stars(for: .wordGuess), 3)
+
+    expectEqual("total spans one game so far", progress.totalStars, 3)
+    expectEqual("the ceiling is three per game",
+                progress.possibleStars, MiniGame.allCases.count * 3)
+
+    progress.resetAll()
+    expectEqual("reset clears everything", progress.totalStars, 0)
+}
+suite.removePersistentDomain(forName: "anees.games.probe")
+
+section("الألعاب · the catalogue is complete")
+expectEqual("six games", MiniGame.allCases.count, 6)
+expect("every game names itself in Arabic",
+       MiniGame.allCases.allSatisfy {
+           !$0.title.isEmpty && !$0.subtitle.isEmpty && !$0.brief.isEmpty
+               && !$0.skill.isEmpty && !$0.emoji.isEmpty
+       })
+expect("no two games share a title",
+       Set(MiniGame.allCases.map(\.title)).count == MiniGame.allCases.count)
+expect("every difficulty scores higher than the last",
+       GameDifficulty.easy.scoreMultiplier < GameDifficulty.medium.scoreMultiplier
+           && GameDifficulty.medium.scoreMultiplier < GameDifficulty.hard.scoreMultiplier)
+expectEqual("صعب is the top level", GameDifficulty.hard.harder, nil)
+
+// ─────────────────────────────────────────────────────────────
+// The home screen's orbit. Everything below is arithmetic — where a bubble is,
+// which one is on top, where the ring comes to rest — so it is asserted here
+// rather than judged by eye on a simulator.
+
+func near(_ a: Double, _ b: Double, _ tolerance: Double = 0.0001) -> Bool {
+    abs(a - b) < tolerance
+}
+
+let ring = OrbitGeometry(count: 6)
+
+section("المدار · six bubbles, evenly spaced, the first on top")
+expectEqual("step", ring.step, 60)
+expectEqual("bubble 0 starts at twelve o'clock", ring.angle(of: 0, rotation: 0), 0)
+expectEqual("bubble 3 is opposite it", ring.angle(of: 3, rotation: 0), 180)
+let twelve = OrbitGeometry.unitOffset(at: 0)
+expect("twelve o'clock is straight up", near(twelve.width, 0) && near(twelve.height, -1))
+let three = OrbitGeometry.unitOffset(at: 90)
+// Clockwise on screen: a quarter turn from the top is the trailing-in-Latin,
+// leading-in-Arabic side — to the eye, simply the one a clock's 3 is on.
+expect("a quarter turn clockwise is three o'clock", near(three.width, 1) && near(three.height, 0))
+expect("every bubble is on the circle", (0..<6).allSatisfy { index in
+    let point = OrbitGeometry.unitOffset(at: ring.angle(of: index, rotation: 37))
+    return near(hypot(point.width, point.height), 1)
+})
+
+section("المدار · the bubble nearest the top is the focused one")
+expectEqual("at rest", ring.focusedIndex(rotation: 0), 0)
+expectEqual("turned one step clockwise, the last bubble arrives", ring.focusedIndex(rotation: 60), 5)
+expectEqual("turned one step back, the second arrives", ring.focusedIndex(rotation: -60), 1)
+expectEqual("just short of halfway stays", ring.focusedIndex(rotation: 29), 0)
+expectEqual("just past halfway hands over", ring.focusedIndex(rotation: 31), 5)
+expectEqual("a full turn is where it started", ring.focusedIndex(rotation: 360), 0)
+expectEqual("so are three turns the other way", ring.focusedIndex(rotation: -1080), 0)
+expect("always a real bubble", stride(from: -2000.0, through: 2000.0, by: 7.3).allSatisfy {
+    (0..<6).contains(ring.focusedIndex(rotation: $0))
+})
+
+section("المدار · a release always lands on a bubble")
+expectEqual("snaps down", ring.snapped(25), 0)
+expectEqual("snaps up", ring.snapped(35), 60)
+expectEqual("snaps negative", ring.snapped(-95), -120)
+expect("whatever the rotation, snapping leaves a bubble dead on top",
+       stride(from: -900.0, through: 900.0, by: 11.7).allSatisfy { rotation in
+           let rest = ring.snapped(rotation)
+           let top = ring.focusedIndex(rotation: rest)
+           return near(OrbitGeometry.normalized(ring.angle(of: top, rotation: rest)), 0)
+       })
+// A flick carries the ring one bubble past the finger and no further. A
+// six-year-old's release is rarely clean; three places on a twitch selects
+// something the child never aimed at.
+expectEqual("a hard flick carries one step", ring.settled(from: 10, projected: 900), 60)
+expectEqual("and one step the other way", ring.settled(from: -10, projected: -900), -60)
+expectEqual("a gentle release stays put", ring.settled(from: 10, projected: 14), 0)
+expectEqual("momentum can tip a near-miss over", ring.settled(from: 25, projected: 40), 60)
+
+section("المدار · turning takes the short way round")
+expectEqual("to the next bubble", ring.rotation(focusing: 1, from: 0), -60)
+expectEqual("to the previous one", ring.rotation(focusing: 5, from: 0), 60)
+expectEqual("already there", ring.rotation(focusing: 0, from: 0), 0)
+expect("never more than half a turn",
+       (0..<6).allSatisfy { abs(ring.rotation(focusing: $0, from: 0)) <= 180 })
+expectEqual("three turns later, bubble 1 is still one step away",
+            ring.rotation(focusing: 1, from: 1080), 1020)
+expect("and it really does end up on top", (0..<6).allSatisfy { index in
+    ring.focusedIndex(rotation: ring.rotation(focusing: index, from: 437)) == index
+})
+// `rotation` accumulates. Going home by animating to a literal zero would
+// unwind every turn the child ever made.
+expectEqual("home from one step", ring.home(from: 60), 0)
+expectEqual("home from three turns and a step is one step, not nineteen",
+            ring.home(from: 1140), 1080)
+expectEqual("home from the far side", ring.home(from: -120), 0)
+expectEqual("home puts the first bubble back on top",
+            ring.focusedIndex(rotation: ring.home(from: -780)), 0)
+
+section("المدار · focus fades across a whole step")
+expectEqual("full on the slot", ring.focus(at: 0), 1)
+expectEqual("gone one step away", ring.focus(at: 60), 0)
+expectEqual("and the other side", ring.focus(at: -60), 0)
+expect("half each at the midpoint, so two bubbles cross-fade",
+       near(ring.focus(at: 30), 0.5) && near(ring.focus(at: -30), 0.5))
+expectEqual("nothing on the far side", ring.focus(at: 180), 0)
+expectEqual("wraps", ring.focus(at: 360), 1)
+expect("never outside 0…1", stride(from: -720.0, through: 720.0, by: 3.1).allSatisfy {
+    (0...1).contains(ring.focus(at: $0))
+})
+
+section("المدار · one size of ring for every phone")
+// Sides from an iPhone SE's worth of room to a Pro Max's.
+let sides: [CGFloat] = [280, 300, 345, 364, 386, 420]
+expect("neighbouring bubbles never touch", sides.allSatisfy { side in
+    let metrics = OrbitMetrics(side: side)
+    // Six on a circle: neighbours' centres are exactly one radius apart.
+    return metrics.radius > metrics.bubbleDiameter
+})
+expect("the raised bubble clears its neighbours too", sides.allSatisfy { side in
+    let metrics = OrbitMetrics(side: side)
+    let raised = metrics.bubbleDiameter
+        * (1 + OrbitMetrics.focusBoost + OrbitMetrics.launchBoost)
+    return metrics.radius > (raised + metrics.bubbleDiameter) / 2
+})
+expect("the owl fits between them", sides.allSatisfy { side in
+    let metrics = OrbitMetrics(side: side)
+    let raised = metrics.bubbleDiameter * (1 + OrbitMetrics.focusBoost)
+    return metrics.owlHeight > 0
+        && metrics.owlHeight / 2 <= metrics.radius - raised / 2
+})
+expect("the owl is big enough to grab", sides.allSatisfy {
+    OrbitMetrics(side: $0).owlWidth >= AppSpacing.minTouchTarget
+})
+expect("bubbles are big enough to tap", sides.allSatisfy {
+    OrbitMetrics(side: $0).bubbleDiameter >= AppSpacing.minTouchTarget
+})
+expect("resting bubbles stay inside the square", sides.allSatisfy { side in
+    let metrics = OrbitMetrics(side: side)
+    return metrics.radius + metrics.bubbleDiameter / 2 <= side / 2
+})
+
+section("المدار · the owl is on an elastic")
+let metrics = OrbitMetrics(side: 360)
+expectEqual("no pull, no movement", metrics.tethered(.zero), .zero)
+let nudge = metrics.tethered(CGSize(width: 4, height: 0))
+expect("a small pull is followed almost one-to-one", nudge.width > 3.8 && nudge.width <= 4)
+let yank = metrics.tethered(CGSize(width: 5000, height: 0))
+expect("a huge pull stops at the limit", yank.width <= metrics.pullLimit
+       && yank.width > metrics.pullLimit * 0.99)
+let diagonal = metrics.tethered(CGSize(width: 300, height: -400))
+expect("direction is kept", near(Double(diagonal.height / diagonal.width), -400.0 / 300.0))
+let pulls = stride(from: 10.0, through: 600.0, by: 10.0).map {
+    metrics.tethered(CGSize(width: $0, height: 0)).width
+}
+expect("further finger, further owl — never backwards",
+       zip(pulls, pulls.dropFirst()).allSatisfy { $0 < $1 })
+expect("dragging the width of the ring's radius turns it more than one step",
+       metrics.degrees(forDrag: metrics.radius) > ring.step)
+expectEqual("dragging the other way turns the other way",
+            metrics.degrees(forDrag: -40), -metrics.degrees(forDrag: 40))
+
+section("المدار · the starting state")
+var orbit = OrbitInteraction(geometry: ring)
+expectEqual("at rest", orbit.phase, .resting)
+expectEqual("nothing chosen", orbit.selectedIndex, nil)
+expectEqual("nothing raised — all six the same size", orbit.emphasis, 0)
+expectEqual("owl in the middle", orbit.owlOffset, .zero)
+expectEqual("reading on top", orbit.focusedIndex, 0)
+
+section("المدار · a tap on the owl is not a drag")
+orbit.grab()
+expectEqual("held", orbit.phase, .held)
+orbit.drag(translation: CGSize(width: 3, height: -2), metrics: metrics)
+expect("the owl still follows the finger", orbit.owlOffset != .zero)
+expectEqual("but the ring has not turned", orbit.rotation, 0)
+expect("and it is not counted as turning", !orbit.isTurning)
+expectEqual("lifting is a tap", orbit.release(metrics: metrics), .tap)
+expectEqual("owl back in the middle", orbit.owlOffset, .zero)
+expectEqual("still nothing chosen", orbit.selectedIndex, nil)
+expectEqual("still nothing raised", orbit.emphasis, 0)
+
+section("المدار · dragging the owl turns the ring")
+orbit.grab()
+orbit.drag(translation: CGSize(width: 20, height: 0), metrics: metrics)
+expect("now it is turning", orbit.isTurning)
+expect("clockwise for a drag toward three o'clock", orbit.rotation > 0)
+expect("the top bubble starts to rise with the finger",
+       orbit.emphasis > 0 && orbit.emphasis < 1)
+let partway = orbit.rotation
+orbit.drag(translation: CGSize(width: 70, height: 15), metrics: metrics)
+expect("further drag, further turn", orbit.rotation > partway)
+expectEqual("fully raised once the drag is under way", orbit.emphasis, 1)
+expect("the owl is pulled toward the finger", orbit.owlOffset.width > 0 && orbit.owlOffset.height > 0)
+expect("but stays tethered", hypot(orbit.owlOffset.width, orbit.owlOffset.height) < metrics.pullLimit)
+expectEqual("nothing is chosen while the ring is moving", orbit.selectedIndex, nil)
+
+section("المدار · letting go snaps to the nearest bubble and selects it")
+let released = orbit.release(predicted: CGSize(width: 70, height: 15), metrics: metrics)
+expect("resting on a bubble", near(orbit.rotation, ring.snapped(orbit.rotation)))
+expectEqual("that bubble is chosen", orbit.selectedIndex, orbit.focusedIndex)
+expectEqual("and reported", released, .snapped(orbit.focusedIndex))
+expect("it is not the one that was on top", orbit.focusedIndex != 0)
+expectEqual("owl back in the middle", orbit.owlOffset, .zero)
+expectEqual("at rest", orbit.phase, .resting)
+expectEqual("the chosen bubble stays raised", orbit.emphasis, 1)
+
+section("المدار · a tap on the owl keeps what was chosen")
+let chosenBefore = orbit.selectedIndex
+let rotationBefore = orbit.rotation
+orbit.grab()
+orbit.drag(translation: CGSize(width: 2, height: 1), metrics: metrics)
+expectEqual("tap", orbit.release(metrics: metrics), .tap)
+expectEqual("selection survives", orbit.selectedIndex, chosenBefore)
+expectEqual("ring has not moved", orbit.rotation, rotationBefore)
+expectEqual("still raised", orbit.emphasis, 1)
+
+section("المدار · a touch taken away still lands on a bubble")
+// No `predicted`: an incoming call, a system gesture. The owl must not be
+// left in the air.
+orbit.grab()
+orbit.drag(translation: CGSize(width: -55, height: 0), metrics: metrics)
+orbit.release(metrics: metrics)
+expectEqual("at rest", orbit.phase, .resting)
+expectEqual("owl home", orbit.owlOffset, .zero)
+expect("on a bubble", near(orbit.rotation, ring.snapped(orbit.rotation)))
+expectEqual("which is chosen", orbit.selectedIndex, orbit.focusedIndex)
+
+section("المدار · tapping a bubble brings it to the top")
+orbit.reset()
+orbit.focus(on: 4)
+expectEqual("on top", orbit.focusedIndex, 4)
+expectEqual("chosen", orbit.selectedIndex, 4)
+expect("by the short way", abs(orbit.rotation) <= 180)
+orbit.focus(on: 99)
+expectEqual("an index that is not on the ring is ignored", orbit.selectedIndex, 4)
+orbit.step(by: 1)
+expectEqual("stepping forward", orbit.focusedIndex, 5)
+orbit.step(by: 1)
+expectEqual("wraps past the last", orbit.focusedIndex, 0)
+orbit.step(by: -1)
+expectEqual("and back", orbit.focusedIndex, 5)
+
+section("المدار · the owl flies into the chosen bubble")
+orbit.launch(metrics: metrics)
+expectEqual("launching", orbit.phase, .launching)
+expect("straight up, to the top of the ring",
+       orbit.owlOffset.width == 0 && orbit.owlOffset.height < -metrics.radius * 0.9)
+let midFlight = orbit
+orbit.grab()
+orbit.drag(translation: CGSize(width: 80, height: 0), metrics: metrics)
+orbit.focus(on: 2)
+expectEqual("nothing interrupts it", orbit, midFlight)
+
+var unchosen = OrbitInteraction(geometry: ring)
+unchosen.launch(metrics: metrics)
+expectEqual("with nothing chosen there is nowhere to fly", unchosen.phase, .resting)
+
+section("المدار · coming back from an activity restores the starting state")
+orbit.reset()
+expectEqual("at rest", orbit.phase, .resting)
+expectEqual("owl in the middle", orbit.owlOffset, .zero)
+expectEqual("nothing chosen", orbit.selectedIndex, nil)
+expectEqual("nothing raised", orbit.emphasis, 0)
+expectEqual("reading back on top", orbit.focusedIndex, 0)
+expect("ring exactly on its marks", near(OrbitGeometry.normalized(orbit.rotation), 0))
+// Spin it several times round, then go home: the short way, not unwinding.
+var dizzy = OrbitInteraction(geometry: ring)
+for _ in 0..<20 {
+    dizzy.grab()
+    dizzy.drag(translation: CGSize(width: 150, height: 0), metrics: metrics)
+    dizzy.release(metrics: metrics)
+}
+let spun = dizzy.rotation
+expect("it really did go round more than once", spun > 720)
+dizzy.reset()
+expect("home is at most half a turn away", abs(dizzy.rotation - spun) <= 180)
+expectEqual("and is home", dizzy.focusedIndex, 0)
+
+section("المدار · the home screen leaves room for it")
+// (width, height) of the home tab's viewport: under the status bar, above
+// the tab bar.
+let viewports: [(String, CGSize)] = [
+    ("iPhone SE", CGSize(width: 375, height: 581)),
+    ("iPhone 16", CGSize(width: 393, height: 693)),
+    ("iPhone 17 Pro", CGSize(width: 402, height: 712)),
+    ("iPhone Pro Max", CGSize(width: 440, height: 794)),
+]
+for (name, viewport) in viewports {
+    let side = HomeView.orbitSide(in: viewport)
+    expect("\(name): the ring fits the width", side <= viewport.width)
+    expect("\(name): and is never too small to use", side >= 280)
+}
+expect("a tall phone gets a bigger ring than a short one",
+       HomeView.orbitSide(in: viewports[2].1) > HomeView.orbitSide(in: viewports[0].1))
+expectEqual("capped on the largest", HomeView.orbitSide(in: CGSize(width: 1024, height: 1366)), 420)
+
+// ─────────────────────────────────────────────────────────────
+// لوحة التقدم. One child's figures in, what the screen says out.
+
+func dashboardProgress(
+    reading: (Int, Int) = (4, 90), pronunciation: (Int, Int) = (20, 82),
+    writing: (Int, Int) = (12, 87), handwriting: (Int, Int) = (6, 55),
+    games: (Int, Int) = (3, 80), stories: Int = 2,
+    week: [DailyActivity] = []
+) -> ChildProgress {
+    ChildProgress(
+        childId: "c1", childNumber: 1001, name: "ليان", age: 7, level: "beginner",
+        points: 447, streakDays: 5, levelProgress: 0.45,
+        writing: ModuleProgress(attempts: writing.0, averageScore: writing.1),
+        pronunciation: ModuleProgress(attempts: pronunciation.0, averageScore: pronunciation.1),
+        handwriting: ModuleProgress(attempts: handwriting.0, averageScore: handwriting.1),
+        reading: ModuleProgress(attempts: reading.0, averageScore: reading.1),
+        gamesPlayed: games.0, bestGameAccuracy: games.1, storiesCreated: stories,
+        weeklyActivity: week, commonErrors: [], achievementsEarned: 1, totalMinutes: 40
+    )
+}
+
+section("لوحة التقدم · six activities, in the ring's order")
+let board = dashboardProgress()
+expectEqual("order", board.activities.map(\.module), LearningModule.available)
+expectEqual("six of them", board.activities.count, 6)
+
+section("لوحة التقدم · a child sees words and stars, not percentages")
+let standings = Dictionary(uniqueKeysWithValues: board.activities.map { ($0.module, $0.standing) })
+expectEqual("90 is ممتاز", standings[.reading], .excellent)
+expectEqual("87 is ممتاز", standings[.writing], .excellent)
+expectEqual("82 is جيد جدًا", standings[.pronunciation], .good)
+expectEqual("55 is في تقدّم, never a failure", standings[.handwriting], .practising)
+expectEqual("three stars at the top", ActivityProgress.Standing.excellent.stars, 3)
+expectEqual("one star for trying", ActivityProgress.Standing.practising.stars, 1)
+expectEqual("none before starting", ActivityProgress.Standing.notStarted.stars, 0)
+let childWords = [ActivityProgress.Standing.notStarted, .practising, .good, .excellent].map(\.label)
+expect("no label carries a digit or a percent sign", childWords.allSatisfy { label in
+    label.rangeOfCharacter(from: CharacterSet(charactersIn: "0123456789٠١٢٣٤٥٦٧٨٩%٪")) == nil
+})
+expect("no label says خطأ, فشل or ضعيف", childWords.allSatisfy { label in
+    !["خطأ", "فشل", "ضعيف"].contains { label.contains($0) }
+})
+expectEqual("the boundary: 85 is ممتاز",
+            ActivityProgress(module: .reading, count: 1, score: 85).standing, .excellent)
+expectEqual("the boundary: 84 is جيد جدًا",
+            ActivityProgress(module: .reading, count: 1, score: 84).standing, .good)
+expectEqual("the boundary: 70 is جيد جدًا",
+            ActivityProgress(module: .reading, count: 1, score: 70).standing, .good)
+expectEqual("the boundary: 69 is في تقدّم",
+            ActivityProgress(module: .reading, count: 1, score: 69).standing, .practising)
+
+section("لوحة التقدم · no attempts is no score, not a score of zero")
+let untouched = dashboardProgress(reading: (0, 0), pronunciation: (0, 0), writing: (0, 0),
+                              handwriting: (0, 0), games: (0, 0), stories: 0)
+expect("every activity reads لم تبدأ بعد",
+       untouched.activities.allSatisfy { $0.standing == .notStarted })
+expect("and none shows a percentage", untouched.activities.allSatisfy { $0.score == nil })
+
+section("لوحة التقدم · a story is made, not marked")
+let storyRow = board.activities.first { $0.module == .story }!
+expectEqual("no score", storyRow.score, nil)
+expectEqual("counts stories", storyRow.count, 2)
+expectEqual("two stories is doing well", storyRow.standing, .good)
+expectEqual("one is a start",
+            ActivityProgress(module: .story, count: 1, score: nil).standing, .practising)
+expectEqual("counted in Arabic", storyRow.countLabel, "قصتان")
+expectEqual("three is a plural", ActivityProgress(module: .story, count: 3, score: nil).countLabel, "3 قصص")
+expectEqual("eleven takes the singular",
+            ActivityProgress(module: .writing, count: 11, score: 80).countLabel, "11 محاولة")
+expectEqual("the game shows its best round",
+            board.activities.first { $0.module == .game }!.scoreCaption, "أفضل نتيجة")
+expectEqual("the others show an average",
+            board.activities.first { $0.module == .reading }!.scoreCaption, "المتوسط")
+
+section("لوحة التقدم · the week")
+func day(_ index: Int, activities: Int, minutes: Int) -> DailyActivity {
+    DailyActivity(day: "2026-11-\(10 + index)", label: "يوم\(index)",
+                  activities: activities, minutes: minutes, seconds: minutes * 60)
+}
+let sevenDays = WeekSummary([
+    day(0, activities: 2, minutes: 10), day(1, activities: 0, minutes: 0),
+    day(2, activities: 1, minutes: 20), day(3, activities: 0, minutes: 3),
+    day(4, activities: 0, minutes: 0),  day(5, activities: 3, minutes: 5),
+    day(6, activities: 1, minutes: 2),
+])
+expectEqual("seven bars", sevenDays.days.count, 7)
+expectEqual("active days are days with a finished activity", sevenDays.activeDays, 4)
+// Day 3 has three minutes and no finished activity: time, but not a day of practice.
+expect("time alone does not make a day active", !sevenDays.days[3].isActive)
+expectEqual("minutes add up", sevenDays.totalMinutes, 40)
+expectEqual("the tallest bar is full height", sevenDays.days[2].height, 1.0)
+expectEqual("the others are in proportion", sevenDays.days[0].height, 0.5)
+expectEqual("an empty day has no bar", sevenDays.days[1].height, 0)
+expect("only the last day is today",
+       sevenDays.days.last!.isToday && sevenDays.days.dropLast().allSatisfy { !$0.isToday })
+expectEqual("the child's line", sevenDays.childLine, "تعلّمتَ في 4 أيام هذا الأسبوع")
+expectEqual("the parent's line", sevenDays.parentLine, "4 أيام من 7 · 40 دقيقة")
+let quietWeek = WeekSummary((0..<7).map { day($0, activities: 0, minutes: 0) })
+expect("an empty week is empty, and divides by nothing",
+       quietWeek.isEmpty && quietWeek.days.allSatisfy { $0.height == 0 })
+expectEqual("and invites rather than scolds",
+            quietWeek.childLine, "لم تبدأ هذا الأسبوع بعد. هيّا نبدأ اليوم!")
+expectEqual("the dual", WeekSummary([day(0, activities: 1, minutes: 1), day(1, activities: 1, minutes: 1)]).childLine,
+            "تعلّمتَ في يومين هذا الأسبوع")
+
+section("لوحة التقدم · the summary card")
+func insights(_ status: ChildInsights.Status, strengths: [String] = [], graded: Int = 0) -> ChildInsights {
+    ChildInsights(status: status, strengths: strengths, practice: ["لنتمرّن على الضاد."],
+                  parentSummary: "طفلك يتقدّم.", parentTips: [], gradedAttempts: graded, attemptsNeeded: 5)
+}
+expectEqual("waiting", InsightCard(nil, failed: false), .loading)
+expectEqual("a failed request", InsightCard(nil, failed: true), .unavailable)
+expectEqual("ready", InsightCard(insights(.ready, strengths: ["أحسنت!"]), failed: false),
+            .ready(strengths: ["أحسنت!"], practice: ["لنتمرّن على الضاد."]))
+expectEqual("ready with nothing to say is not ready",
+            InsightCard(insights(.ready), failed: false), .unavailable)
+expectEqual("not enough says how many more",
+            InsightCard(insights(.notEnough, graded: 3), failed: false), .notEnough(remaining: 2))
+expectEqual("two more, in the dual",
+            InsightCard.notEnough(remaining: 2).message, "أكمل نشاطين ليكتب لك أنيس ملخصًا عمّا تجيده.")
+expectEqual("the server said unavailable", InsightCard(insights(.unavailable), failed: false), .unavailable)
+expect("every state but ready has something to say",
+       [InsightCard.loading, .notEnough(remaining: 1), .unavailable].allSatisfy { $0.message != nil })
+expectEqual("ready speaks through its sentences", InsightCard.ready(strengths: ["أ"], practice: []).message, nil)
+
+section("لوحة التقدم · the parent gate")
+let sum = ParentGate(first: 27, second: 48)
+expectEqual("the answer", sum.answer, 75)
+expect("accepts the answer", sum.accepts("75"))
+expect("accepts it with spaces", sum.accepts(" 75 "))
+expect("accepts Arabic-Indic digits", sum.accepts("٧٥"))
+expect("accepts Persian digits", sum.accepts("۷۵"))
+expect("rejects a wrong answer", !sum.accepts("74"))
+expect("rejects nothing", !sum.accepts("") && !sum.accepts("   "))
+expect("rejects an answer with anything else in it", !sum.accepts("75a") && !sum.accepts("7.5"))
+expect("the sum is isolated so it cannot be reordered", sum.question.contains("\u{2066}27 + 48\u{2069}"))
+var dice = SystemRandomNumberGenerator()
+let questions = (0..<300).map { _ in ParentGate(using: &dice) }
+expect("both numbers have two digits",
+       questions.allSatisfy { (10...99).contains($0.first) && (10...99).contains($0.second) })
+expect("the ones always carry — it is never a sum a six-year-old can count",
+       questions.allSatisfy { $0.first % 10 + $0.second % 10 >= 10 })
+expect("every question accepts its own answer", questions.allSatisfy { $0.accepts(String($0.answer)) })
+expect("questions vary", Set(questions.map(\.id)).count > 20)
+
+section("لوحة التقدم · the streak label counts the Arabic way")
+expectEqual("1", 1.streakNoun, "يوم")
+expectEqual("2", 2.streakNoun, "يومان")
+expectEqual("5", 5.streakNoun, "أيام متتالية")
+expectEqual("12", 12.streakNoun, "يومًا متتاليًا")
+expectEqual("100", 100.streakNoun, "يوم متتالٍ")
+expectEqual("103 behaves like 3", 103.streakNoun, "أيام متتالية")
+expectEqual("0", 0.streakNoun, "أيام متتالية")
+
+section("لوحة التقدم · the child's number")
+let numbered = Child(id: "c", number: 1001, parentId: "p", name: "ليان", age: 7,
+                     avatar: .rabbit, level: .beginner)
+expectEqual("shown without a thousands separator", numbered.numberLabel, "الرقم \u{2066}1001\u{2069}")
+expectEqual("absent when the database has none",
+            Child(id: "c", parentId: "p", name: "ليان", age: 7, avatar: .rabbit, level: .beginner).numberLabel, nil)
+
+section("لوحة التقدم · time is measured in the foreground only")
+let noon = Date(timeIntervalSince1970: 1_800_000_000)
+var watch = ActivityStopwatch()
+watch.start(at: noon)
+expectEqual("runs", watch.elapsed(at: noon.addingTimeInterval(40)), 40)
+watch.pause(at: noon.addingTimeInterval(40))
+expectEqual("stops in the background", watch.elapsed(at: noon.addingTimeInterval(400)), 40)
+watch.start(at: noon.addingTimeInterval(400))
+expectEqual("and picks up where it left off", watch.elapsed(at: noon.addingTimeInterval(430)), 70)
+watch.start(at: noon.addingTimeInterval(999))
+expectEqual("starting twice does not restart it", watch.elapsed(at: noon.addingTimeInterval(430)), 70)
+expectEqual("reports what it counted", watch.reportable(at: noon.addingTimeInterval(430)), 70)
+var glance = ActivityStopwatch()
+glance.start(at: noon)
+expectEqual("a mis-tap is not reported", glance.reportable(at: noon.addingTimeInterval(3)), nil)
+expectEqual("a phone left open counts for half an hour",
+            glance.reportable(at: noon.addingTimeInterval(9000)), ActivityStopwatch.maximumSeconds)
+var backwards = ActivityStopwatch()
+backwards.start(at: noon)
+expectEqual("a clock set backwards never counts negative time",
+            backwards.elapsed(at: noon.addingTimeInterval(-50)), 0)
+
+section("الألعاب · each child has their own stars")
+let shared = UserDefaults(suiteName: "anees.games.probe.children")!
+shared.removePersistentDomain(forName: "anees.games.probe.children")
+await MainActor.run {
+    let layan = GamesProgress(childId: "child-a", defaults: shared)
+    let yousef = GamesProgress(childId: "child-b", defaults: shared)
+    layan.record(.wordGuess, score: 40, stars: 3)
+
+    expectEqual("the child who played has the stars", layan.stars(for: .wordGuess), 3)
+    expectEqual("their sibling on the same phone has none", yousef.stars(for: .wordGuess), 0)
+    expect("and still sees the game as new", yousef.isUnplayed(.wordGuess))
+
+    let again = GamesProgress(childId: "child-a", defaults: shared)
+    expectEqual("the stars are there next time", again.stars(for: .wordGuess), 3)
+
+    yousef.resetAll()
+    expectEqual("clearing one child leaves the other alone", layan.stars(for: .wordGuess), 3)
+}
+expect("records are stored under the child's id",
+       GamesProgress.recordPrefix(forChild: "child-a").contains("child-a"))
+expect("two children never share a prefix",
+       GamesProgress.recordPrefix(forChild: "a") != GamesProgress.recordPrefix(forChild: "b"))
+shared.removePersistentDomain(forName: "anees.games.probe.children")
 
 // ─────────────────────────────────────────────────────────────
 print("\n\(checks) checks")

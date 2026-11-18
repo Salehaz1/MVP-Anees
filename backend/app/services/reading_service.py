@@ -325,7 +325,10 @@ class ReadingService:
                     "target_child": child_id,
                     "kind": ActivityKind.READING.value,
                     "earned_points": max(5, score // 10),
-                    "spent_minutes": max(1, (duration_seconds or 0) // 60),
+                    # Time is no longer guessed here. The app times how long
+                    # the activity was on screen and reports it once, through
+                    # POST /progress/time — see ProgressService.record_time.
+                    "spent_minutes": 0,
                 },
             )
         except Exception:

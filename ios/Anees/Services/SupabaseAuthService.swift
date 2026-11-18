@@ -331,6 +331,7 @@ struct JSONValue: Decodable {
 
 private struct ChildRow: Decodable {
     let id: String
+    let childNumber: Int?
     let parentId: String
     let name: String
     let age: Int
@@ -344,6 +345,7 @@ private struct ChildRow: Decodable {
     var child: Child {
         Child(
             id: id,
+            number: childNumber,
             parentId: parentId,
             name: name,
             age: age,

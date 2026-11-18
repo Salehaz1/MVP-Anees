@@ -268,16 +268,18 @@ enum AppTab: String, CaseIterable, Identifiable {
     case library
     case achievements
     case parent
+    /// لوحة التقدم — one screen for the child and, behind a gate, the parent.
+    case dashboard
 
     var id: String { rawValue }
 
     /// What the tab bar shows.
     ///
-    /// إنجازاتي and لوحة الأهل are built and their screens still work — they
-    /// are simply not offered here. Kept as cases rather than deleted so
-    /// `HomeView`'s switch stays exhaustive and nothing else has to change to
-    /// put them back.
-    static var visible: [AppTab] { [.home, .library] }
+    /// إنجازاتي and the older لوحة الأهل are built and their screens still
+    /// work — they are simply not offered here. Kept as cases rather than
+    /// deleted so `HomeView`'s switch stays exhaustive and nothing else has to
+    /// change to put them back.
+    static var visible: [AppTab] { [.home, .library, .dashboard] }
 
     var title: String {
         switch self {
@@ -285,6 +287,7 @@ enum AppTab: String, CaseIterable, Identifiable {
         case .library: return "مكتبتي"
         case .achievements: return "إنجازاتي"
         case .parent: return "لوحة الأهل"
+        case .dashboard: return "لوحة التقدم"
         }
     }
 
@@ -294,6 +297,7 @@ enum AppTab: String, CaseIterable, Identifiable {
         case .library: return AppIcons.library
         case .achievements: return AppIcons.achievements
         case .parent: return AppIcons.parentDashboard
+        case .dashboard: return AppIcons.progress
         }
     }
 }

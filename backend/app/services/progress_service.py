@@ -15,6 +15,8 @@ import logging
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 
+from app.core.errors import ValidationError
+from app.models import ActivityKind
 from app.services.base import ServiceContext
 from app.verification.error_categories import summarise
 
@@ -40,11 +42,16 @@ class DayActivity:
     label: str
     activities: int
     minutes: int
+    #: What the app timed. `minutes` is this, rounded up, so a day with forty
+    #: seconds of practice shows as one minute rather than as nothing.
+    seconds: int = 0
 
 
 @dataclass(frozen=True, slots=True)
 class ChildProgress:
     child_id: str
+    #: The number a parent reads out. Assigned by the database, never reused.
+    child_number: int | None
     name: str
     age: int
     level: str
@@ -85,6 +92,7 @@ class ProgressService:
 
         return ChildProgress(
             child_id=child_id,
+            child_number=self._optional_int(child.get("child_number")),
             name=progress.get("name") or child.get("name", ""),
             age=int(progress.get("age") or child.get("age", 0)),
             level=progress.get("level") or child.get("level", "beginner"),
@@ -133,12 +141,14 @@ class ProgressService:
         for offset in range(7):
             day = start + timedelta(days=offset)
             row = by_day.get(day, {})
+            seconds = self._seconds(row)
             week.append(
                 DayActivity(
                     day=day,
                     label=WEEKDAY_LABELS[_SATURDAY_FIRST[day.weekday()]],
                     activities=int(row.get("activities_completed") or 0),
-                    minutes=int(row.get("minutes_spent") or 0),
+                    minutes=-(-seconds // 60),
+                    seconds=seconds,
                 )
             )
         return week
@@ -163,7 +173,68 @@ class ProgressService:
 
         return summarise(rows)
 
+    # -- Time ----------------------------------------------------------------
+
+    #: Anything shorter is a mis-tap, not practice.
+    MIN_SECONDS = 5
+    #: The database caps a single call at the same figure. Checked here too so
+    #: an absurd value is refused with a message instead of silently trimmed.
+    MAX_SECONDS = 1800
+
+    async def record_time(self, child_id: str, kind: ActivityKind, seconds: int) -> int:
+        """Adds measured time to today's total for one child.
+
+        The app calls this once when an activity closes, with how long it was on
+        screen in the foreground. It replaces the fixed guesses each activity
+        used to add — one minute per writing check, three per game — which made
+        the weekly chart a count of attempts in disguise.
+
+        Adds time and nothing else: no points, no streak, no "activity
+        completed". Those are earned by finishing something.
+
+        Returns the seconds actually recorded.
+        """
+        await self.context.owned_child(child_id)
+
+        if seconds < 0:
+            raise ValidationError("مدة غير صالحة", code="invalid_duration")
+        if seconds < self.MIN_SECONDS:
+            return 0
+        recorded = min(seconds, self.MAX_SECONDS)
+
+        await self.context.supabase.request(
+            "POST",
+            "rpc/add_child_time",
+            token=self.context.user.token,
+            json={
+                "target_child": child_id,
+                "kind": kind.value,
+                "spent_seconds": recorded,
+            },
+        )
+        return recorded
+
     # -- Helpers -------------------------------------------------------------
+
+    @staticmethod
+    def _seconds(row: dict) -> int:
+        """A day's time in seconds.
+
+        Rows written before `seconds_spent` existed carry only minutes; a
+        database that has not had the migration returns no such column at all.
+        Both read as the minutes they have.
+        """
+        seconds = row.get("seconds_spent")
+        if seconds is None:
+            return int(row.get("minutes_spent") or 0) * 60
+        return int(seconds)
+
+    @staticmethod
+    def _optional_int(value) -> int | None:
+        try:
+            return int(value) if value is not None else None
+        except (TypeError, ValueError):
+            return None
 
     @staticmethod
     def _module(progress: dict, attempts_key: str, average_key: str) -> ModuleProgress:

@@ -7,6 +7,10 @@ import Foundation
 /// header, the parent dashboard. Splitting them would mean two fetches for one row.
 struct Child: Codable, Identifiable, Equatable, Sendable {
     let id: String
+    /// The number shown beside the child's name. Assigned by the database when
+    /// the child is created; never changes and is never given to another child.
+    /// `nil` only for a profile loaded from a database that predates it.
+    var number: Int?
     let parentId: String
     var name: String
     var age: Int
@@ -19,6 +23,7 @@ struct Child: Codable, Identifiable, Equatable, Sendable {
 
     init(
         id: String,
+        number: Int? = nil,
         parentId: String,
         name: String,
         age: Int,
@@ -30,6 +35,7 @@ struct Child: Codable, Identifiable, Equatable, Sendable {
         createdAt: Date = .now
     ) {
         self.id = id
+        self.number = number
         self.parentId = parentId
         self.name = name
         self.age = age

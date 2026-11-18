@@ -185,6 +185,13 @@ class WritingService:
                 user_content=text,
                 actor_key=self.context.actor_key,
                 temperature=0.0,
+                # Do not lower this to "save quota". The gpt-oss models reason
+                # before emitting, and a one-sentence correction measured 1464
+                # completion tokens; capped at 800 or 1400 the JSON is cut off
+                # mid-object and Groq rejects the whole call with
+                # "Failed to validate JSON" — a hard 400, not a short answer.
+                # Quota is saved by lowering PASSES, not this.
+                max_tokens=2000,
             )
 
             for key in {e.wrong.strip() for e in result.errors if e.wrong.strip()}:
@@ -390,7 +397,10 @@ class WritingService:
                     "target_child": child_id,
                     "kind": ActivityKind.WRITING.value,
                     "earned_points": points,
-                    "spent_minutes": 1,
+                    # Time is no longer guessed here. The app times how long
+                    # the activity was on screen and reports it once, through
+                    # POST /progress/time — see ProgressService.record_time.
+                    "spent_minutes": 0,
                 },
             )
         except Exception:

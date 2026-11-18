@@ -34,8 +34,12 @@ backend venv from the next section must exist.
 
 ```bash
 ./scripts/db-up.sh   # local Supabase (Postgres + Auth + REST + Studio), migrations, Arabic sample data
-./scripts/dev.sh     # the FastAPI backend, now pointed at the local database
+./scripts/dev.sh --ml   # the FastAPI backend on the local database, with the handwriting and pronunciation models
 ```
+
+`--ml` is what makes مقيم الخط and محسن النطق work. Without it those two answer
+503 and the app shows them as unavailable. Loading the models takes about a minute;
+the first run also downloads ~360 MB.
 
 Then run the app from Xcode (Debug, Simulator) and sign in as **sara@anees.test**.
 The password is in the header of `supabase/seed-local/0001_sample_data.sql`. The
@@ -63,7 +67,7 @@ in Mailpit at http://127.0.0.1:54324.
 - `ios/Config/Local.xcconfig`: Debug builds only. **Release builds always use the
   cloud** and never read this file.
 
-After switching, restart the API (`./scripts/dev.sh --stop && ./scripts/dev.sh`)
+After switching, restart the API (`./scripts/dev.sh --stop && ./scripts/dev.sh --ml`)
 and rebuild the app.
 
 **On a real iPhone** (same Wi-Fi), set `LOCAL_DEV_HOST` in

@@ -209,7 +209,10 @@ class HandwritingService:
                     "target_child": child_id,
                     "kind": ActivityKind.HANDWRITING.value,
                     "earned_points": points,
-                    "spent_minutes": 2,
+                    # Time is no longer guessed here. The app times how long
+                    # the activity was on screen and reports it once, through
+                    # POST /progress/time — see ProgressService.record_time.
+                    "spent_minutes": 0,
                 },
             )
         except Exception:

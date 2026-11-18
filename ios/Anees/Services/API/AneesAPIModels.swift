@@ -154,6 +154,14 @@ struct GameAnswer: Decodable, Sendable {
     let pointsAwarded: Int
 }
 
+/// Time an activity was on screen. `activity` is the module's raw value, which
+/// is also the server's `activity_kind`.
+struct TimeSpentBody: Encodable, Sendable {
+    let childId: String
+    let activity: String
+    let seconds: Int
+}
+
 struct GameCompleteBody: Encodable, Sendable {
     let sessionId: String
     let durationSeconds: Int?
@@ -238,8 +246,15 @@ struct DailyActivity: Decodable, Sendable, Identifiable {
     let label: String
     let activities: Int
     let minutes: Int
+    /// What the app timed. Absent from a backend older than the dashboard, in
+    /// which case `minutes` is all there is.
+    let seconds: Int?
 
     var id: String { day }
+
+    /// The child finished at least one activity that day. Time alone does not
+    /// count: opening an activity and closing it is not a day of practice.
+    var isActive: Bool { activities > 0 }
 }
 
 struct ErrorExample: Decodable, Sendable, Identifiable {
@@ -262,6 +277,7 @@ struct CommonError: Decodable, Sendable, Identifiable {
 
 struct ChildProgress: Decodable, Sendable {
     let childId: String
+    let childNumber: Int?
     let name: String
     let age: Int
     let level: String
@@ -281,4 +297,32 @@ struct ChildProgress: Decodable, Sendable {
     let commonErrors: [CommonError]
     let achievementsEarned: Int
     let totalMinutes: Int
+}
+
+
+// MARK: - لوحة التقدم
+
+/// The strengths-and-practice summary, for one child.
+struct ChildInsights: Decodable, Sendable, Equatable {
+    enum Status: String, Decodable, Sendable {
+        case ready
+        /// Too little activity for a summary to mean anything.
+        case notEnough = "not_enough"
+        /// Enough activity, but no summary could be written right now.
+        case unavailable
+    }
+
+    let status: Status
+    /// Written to the child.
+    let strengths: [String]
+    let practice: [String]
+    /// Written to the parent. Shown only behind the parent gate.
+    let parentSummary: String?
+    let parentTips: [String]
+    let gradedAttempts: Int
+    let attemptsNeeded: Int
+}
+
+struct TimeSpentReceipt: Decodable, Sendable {
+    let recordedSeconds: Int
 }

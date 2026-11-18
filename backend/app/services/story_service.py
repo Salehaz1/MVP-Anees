@@ -282,7 +282,10 @@ class StoryService:
                     "target_child": child_id,
                     "kind": ActivityKind.STORY.value,
                     "earned_points": 15,
-                    "spent_minutes": 3,
+                    # Time is no longer guessed here. The app times how long
+                    # the activity was on screen and reports it once, through
+                    # POST /progress/time — see ProgressService.record_time.
+                    "spent_minutes": 0,
                 },
             )
         except Exception:

@@ -82,9 +82,26 @@ class ValidationError(AneesError):
 
 
 class RateLimitError(AneesError):
+    """*This caller* is going too fast. The message asks them to slow down."""
+
     status_code = status.HTTP_429_TOO_MANY_REQUESTS
     code = "rate_limited"
     message = "محاولات كثيرة. انتظر قليلًا ثم حاول مرة أخرى"
+
+
+class ProviderBusyError(RateLimitError):
+    """The AI provider throttled *us* — the child did nothing wrong.
+
+    A subclass of `RateLimitError` so the no-retry handling in
+    `AIService._call_with_retries` still applies: retrying into a 429 is what
+    turns being throttled into being blocked. Only the message differs, and that
+    difference is the point. Telling a child who wrote one sentence "محاولات
+    كثيرة" blames them for a shared quota they cannot see and cannot act on;
+    the honest reading is that the service is busy.
+    """
+
+    code = "ai_provider_busy"
+    message = "الخدمة مشغولة الآن. حاول بعد قليل"
 
 
 class UpstreamError(AneesError):

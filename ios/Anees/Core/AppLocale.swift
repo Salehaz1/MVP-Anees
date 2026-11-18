@@ -152,6 +152,20 @@ extension Int {
         )
     }
 
+    /// "نقطة" · "نقطتان" · "٣ نقاط" · "٣٢٠ نقطة"
+    var arabicPoints: String {
+        arabicCounted(
+            singular: "نقطة", dual: "نقطتان", plural: "نقاط", accusative: "نقطة"
+        )
+    }
+
+    /// "دقيقة" · "دقيقتان" · "٣ دقائق" · "٤٥ دقيقة"
+    var arabicMinutes: String {
+        arabicCounted(
+            singular: "دقيقة", dual: "دقيقتان", plural: "دقائق", accusative: "دقيقة"
+        )
+    }
+
     /// The streak phrase, with the adjective agreeing with the counted noun:
     /// "يومان متتاليان", not "يومان متتالية".
     ///

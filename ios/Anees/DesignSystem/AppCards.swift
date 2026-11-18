@@ -58,9 +58,9 @@ enum LearningModule: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .reading: return "رفيق القراءة"
-        case .writing: return "مصحح الكتابة"
-        case .pronunciation: return "محسن النطق"
-        case .handwriting: return "مقيم الخط"
+        case .writing: return "تصحيح الكتابة"
+        case .pronunciation: return "تحسين النطق"
+        case .handwriting: return "تقييم الخط"
         case .game: return "لعبة الكلمات"
         case .story: return "اصنع قصتك"
         case .voiceBuddy: return "صديقي الصوتي"
@@ -115,17 +115,17 @@ enum LearningModule: String, CaseIterable, Identifiable {
         }
     }
 
-    /// The six shipping modules, in home-screen order. Excludes `voiceBuddy`,
-    /// which renders separately as a locked "قريبًا" tile.
-    /// What the home grid offers.
+    /// What the home screen's orbit offers: the six shipping modules.
     ///
-    /// `reading` is built and its endpoints are live, but it is not offered —
-    /// اصنع قصتك covers the same ground for the child and shares the passage
-    /// composition underneath. `voiceBuddy` is unbuilt and no longer shown as a
-    /// coming-soon tile; a locked card teaches a child to keep tapping
-    /// something that never opens.
+    /// The order is the order round the ring, clockwise from the top — so
+    /// `reading` is what the owl is pointing at when the screen opens. It was
+    /// left off the old five-tile grid as overlapping with اصنع قصتك; the orbit
+    /// is designed around six and it is back.
+    ///
+    /// `voiceBuddy` is unbuilt and stays out. A bubble that never opens teaches
+    /// a child to keep tapping something that does nothing.
     static var available: [LearningModule] {
-        [.writing, .game, .story, .pronunciation, .handwriting]
+        [.reading, .pronunciation, .writing, .handwriting, .game, .story]
     }
 }
 

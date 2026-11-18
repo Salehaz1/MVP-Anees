@@ -12,6 +12,7 @@ authentication, and is never involved here.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import time
 from dataclasses import dataclass
@@ -60,6 +61,13 @@ class JWKSCache:
     That refetch is rate-limited. Without the limit, anyone could send a stream
     of tokens carrying random ``kid`` values and turn this service into a
     traffic amplifier pointed at Supabase's auth endpoint.
+
+    Refetches are serialised. Without that, the first requests after a restart
+    raced: the first started the fetch and marked it as "just done" before it
+    had finished, and a second request arriving in that gap saw a fresh fetch
+    with no key, and was refused as a forged token. The app signs out on a 401,
+    so a parent was signed out by the server restarting. Now the second request
+    waits for the fetch already in flight and uses its result.
     """
 
     def __init__(self, url: str, *, min_refresh_interval: float = 30.0) -> None:
@@ -67,17 +75,23 @@ class JWKSCache:
         self._min_refresh_interval = min_refresh_interval
         self._keys: dict[str, Any] = {}
         self._last_fetch: float = 0.0
+        self._lock = asyncio.Lock()
 
     async def key_for(self, kid: str) -> Any:
         if kid in self._keys:
             return self._keys[kid]
 
-        if time.monotonic() - self._last_fetch < self._min_refresh_interval:
-            # Recently refreshed and the key still is not there, so it is not a
-            # rotation — it is a token this project did not issue.
-            raise AuthenticationError()
+        async with self._lock:
+            # Another request may have fetched while this one waited.
+            if kid in self._keys:
+                return self._keys[kid]
 
-        await self.refresh()
+            if time.monotonic() - self._last_fetch < self._min_refresh_interval:
+                # Recently refreshed and the key still is not there, so it is
+                # not a rotation — it is a token this project did not issue.
+                raise AuthenticationError()
+
+            await self.refresh()
 
         key = self._keys.get(kid)
         if key is None:

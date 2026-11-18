@@ -199,3 +199,38 @@ async def test_unknown_kid_does_not_hammer_the_jwks_endpoint(settings, signing_k
         f"refetched {refreshes} times within the cooldown; "
         "unknown-kid floods would be forwarded to Supabase"
     )
+
+
+async def test_concurrent_first_requests_wait_for_the_same_fetch(settings, signing_key):
+    """The race that signed parents out after a server restart.
+
+    With an empty cache, two requests arrive together. The first starts a
+    fetch; the second must wait for that fetch, not see "just refreshed, still
+    no key" and reject a valid token.
+    """
+    import asyncio
+
+    cache = security.JWKSCache("https://example.invalid/jwks.json")
+    fetches = 0
+    started = asyncio.Event()
+    release = asyncio.Event()
+
+    async def slow_refresh() -> None:
+        nonlocal fetches
+        fetches += 1
+        cache._last_fetch = time.monotonic()
+        started.set()
+        await release.wait()
+        cache._keys = {TEST_KID: signing_key.public_key()}
+
+    cache.refresh = slow_refresh  # type: ignore[method-assign]
+
+    first = asyncio.create_task(cache.key_for(TEST_KID))
+    await started.wait()
+    second = asyncio.create_task(cache.key_for(TEST_KID))
+    await asyncio.sleep(0)
+    release.set()
+
+    assert await first is not None
+    assert await second is not None, "the second request was refused mid-fetch"
+    assert fetches == 1, "both requests should share one fetch"

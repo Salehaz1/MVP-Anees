@@ -19,6 +19,13 @@ enum AppMotion {
     static let transition = Animation.easeInOut(duration: 0.25)
     /// A value ticking over — a progress bar, a score.
     static let value = Animation.easeOut(duration: 0.35)
+    /// Picking the owl up. Under-damped on purpose: the little overshoot is
+    /// what tells a child the owl noticed being touched.
+    static let grab = Animation.spring(response: 0.28, dampingFraction: 0.55)
+    /// The orbit coming to rest on a bubble, and the owl going back to the
+    /// middle. Slower than `settle` because it covers real distance, and one
+    /// bounce rather than none so the ring reads as having weight.
+    static let orbitSnap = Animation.spring(response: 0.5, dampingFraction: 0.68)
 }
 
 extension View {

@@ -163,6 +163,25 @@ actor AneesAPI {
         try await get("progress/child/\(childId)")
     }
 
+    // MARK: - لوحة التقدم
+
+    func childInsights(childId: String) async throws -> ChildInsights {
+        try await get("progress/insights", query: [
+            URLQueryItem(name: "child_id", value: childId),
+        ])
+    }
+
+    /// Reports how long an activity was on screen. Time only — points and the
+    /// streak are recorded by the server when an activity is graded.
+    @discardableResult
+    func recordTime(
+        childId: String, activity: String, seconds: Int
+    ) async throws -> TimeSpentReceipt {
+        try await post("progress/time", body: TimeSpentBody(
+            childId: childId, activity: activity, seconds: seconds
+        ))
+    }
+
     // MARK: - إنجازاتي
 
     func achievements(childId: String) async throws -> [Achievement] {

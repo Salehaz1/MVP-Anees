@@ -31,9 +31,24 @@ enum AppColors {
     /// Tinted background for teal-themed surfaces.
     static let tealSoft = Color(hex: 0xDDF0E7)
 
+    /// The lighter of the two teals — the second wave under the home header,
+    /// and the ripple the owl leaves when it takes off.
+    static let turquoise = Color(hex: 0x57BFAE)
+
     /// The pale sage behind the mascot. Used for calm, non-actionable panels
     /// such as the daily-tip card.
     static let mint = Color(hex: 0xD5E9DF)
+
+    // MARK: - Mascot
+    //
+    // The owl's own two colours. Its outline is `coral` and its wing is `teal`;
+    // these are the parts of it that are neither. Used by `AneesOwl` only.
+
+    /// The owl's body. A step lighter than the page so it reads as an object
+    /// standing on the cream rather than a hole cut out of it.
+    static let owlCream = Color(hex: 0xFFFBF5)
+    /// Beak and feet.
+    static let owlOrange = Color(hex: 0xF59A3C)
 
     /// The gold star in the logo — points, streaks, rewards.
     static let amber = Color(hex: 0xF5A623)

@@ -251,7 +251,7 @@ private struct WeeklyChart: View {
 
 // MARK: - Error panel
 
-private struct CommonErrorRow: View {
+struct CommonErrorRow: View {
     let error: CommonError
 
     var body: some View {
