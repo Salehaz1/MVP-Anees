@@ -105,7 +105,7 @@ def derive_state(
 
 @dataclass(slots=True)
 class Outcome:
-    status: str                      # applied | stale | superseded | unlinked | unknown_product | ignored
+    status: str                      # applied | stale | superseded | unlinked | account_deleted | unknown_product | ignored
     parent_id: str | None = None
     result: dict[str, Any] | None = None
 
@@ -143,6 +143,13 @@ class SubscriptionSync:
             "parents", columns="id", filters={"id": f"eq.{parent_id}"}, limit=1
         )
         return bool(rows)
+
+    async def _account_deleted(self, parent_id: str) -> bool:
+        try:
+            return bool(await self.service.rpc("account_was_deleted", {"p_parent": parent_id}))
+        except Exception:
+            logger.warning("could not check whether account %s was deleted", parent_id, exc_info=True)
+            return False
 
     async def masked_email(self, parent_id: str) -> str:
         rows = await self.service.select(
@@ -335,6 +342,11 @@ class SubscriptionSync:
             parent_id = existing["parent_id"]
         elif transaction.app_account_token and await self._parent_exists(transaction.app_account_token):
             parent_id = transaction.app_account_token
+        elif transaction.app_account_token and await self._account_deleted(transaction.app_account_token):
+            # Bought by an account that has since been deleted. Nothing is
+            # recreated; Apple gets its 200 and stops resending. If the parent
+            # signs up again and restores, /subscriptions/verify links it.
+            return Outcome("account_deleted")
         else:
             # A purchase not yet linked to any account. The app's
             # /subscriptions/verify will link it.

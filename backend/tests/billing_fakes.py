@@ -90,6 +90,8 @@ class FakeBilling:
     #: parents.id → email, for the restore-on-another-account message.
     parents: dict[str, str] = field(default_factory=dict)
     events: list[dict] = field(default_factory=list)
+    #: account_deletions: ids of accounts deleted (migration 0013).
+    deleted_accounts: set[str] = field(default_factory=set)
     applied: list[dict] = field(default_factory=list)
     calls: list[tuple[str, dict]] = field(default_factory=list)
     _ids: Any = field(default_factory=lambda: itertools.count(1))
@@ -177,6 +179,9 @@ class FakeBilling:
             assert payload["target_parent"] == self.parent_id, "billing called for another parent"
         accepts = payload.get("backend_accepts_local", True)
         return getattr(self, f"_rpc_{function}")(payload, accepts)
+
+    def _rpc_account_was_deleted(self, payload, accepts):
+        return payload["p_parent"] in self.deleted_accounts
 
     def _rpc_effective_subscription(self, payload, accepts):
         sub = self.effective(accepts)

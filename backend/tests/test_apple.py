@@ -442,6 +442,19 @@ def test_the_account_token_identifies_a_new_subscriber(apple):
     assert response.json()["status"] == "applied" and apple.last["target_parent"] == PARENT
 
 
+def test_a_notification_for_a_deleted_account_recreates_nothing(apple):
+    deleted = str(uuid.uuid4())
+    apple.billing.deleted_accounts.add(deleted)
+    response = apple.notify("DID_RENEW", transaction=tx(app_account_token=deleted))
+    assert response.status_code == 200 and response.json()["status"] == "account_deleted"
+    assert apple.billing.applied == []
+    assert apple.billing.events[0]["outcome"] == "account_deleted"
+    assert apple.billing.events[0]["parent_id"] is None
+    # The parent signs up again and restores: the subscription follows them.
+    assert apple.verify(tx(app_account_token=deleted)).status_code == 200
+    assert apple.last["target_parent"] == PARENT
+
+
 def test_a_notification_that_does_not_verify_changes_nothing(apple):
     response = apple.client.post("/api/v1/apple/notifications", json={"signedPayload": "forged-notification-jws"})
     assert response.status_code == 400
