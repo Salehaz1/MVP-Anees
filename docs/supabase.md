@@ -9,10 +9,14 @@ or service-role key, which stays with the team. Two ways to run them:
 
 **Supabase SQL editor** — paste each file in order:
 
-1. `supabase/migrations/0001_initial_schema.sql`
-2. `supabase/migrations/0002_row_level_security.sql`
-3. `supabase/migrations/0003_functions_triggers.sql`
-4. `supabase/seed/0001_achievements.sql`
+1. `supabase/migrations/0001_initial_schema.sql` … `0006_dashboard.sql`
+2. `supabase/migrations/0007_plans_config.sql` … `0012_stale_reservations_and_apple.sql`
+   — plans, subscriptions, credits, active children ([subscriptions.md](subscriptions.md))
+3. `supabase/seed/0001_achievements.sql`
+
+`supabase/seed-local/` is sample data for this Mac only — a sign-in with a
+published password, and `0002_local_subscription.sql`, which turns on
+`accept_local_subscriptions`. Never apply it to the cloud project.
 
 **Supabase CLI:**
 
@@ -97,6 +101,11 @@ Verified behaviours:
 - `anon` (pre-sign-in, the role the shipped key maps to) can read nothing
 - the achievement catalogue is readable but not writable by clients
 - deleting an `auth.users` row cascades cleanly through every table
+- subscriptions, balances, the credit ledger and quota use are readable only by
+  their own family and writable by no client role; `subscription_events` and
+  `ai_usage_logs` are not readable by clients at all
+- the child-limit trigger, the 30-day rule, idempotent and race-free credit
+  reservations: `scripts/sql-harness/02_billing_tests.sql` and `03_concurrency.sh`
 
 ## Configuration
 

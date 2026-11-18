@@ -95,6 +95,29 @@ an empty origin list; a native iOS app sends no `Origin` header and needs none.
 | sign-in is not an enumeration oracle | `AppSessionTests` |
 | a 401 signs out, once, centrally | logic probe |
 
+## Subscriptions and credits
+
+Added with the subscription work (migrations 0007–0012). Details in
+[subscriptions.md](subscriptions.md).
+
+| Guarantee | Where it is proven |
+|---|---|
+| a parent's token cannot award points or time, even to their own child (0010) | `01_rls_tests.sql`, `test_activity_recording.py` |
+| the app can write only a child's name, age, avatar and level; never points, streak or paused state; never delete | `02_billing_tests.sql` |
+| a parent writes none of the billing tables and calls none of the billing functions | `02_billing_tests.sql` |
+| the credit ledger is append-only, even for the owner | `02_billing_tests.sql` |
+| a balance cannot go negative, also under concurrent requests | `02_billing_tests.sql`, `03_concurrency.sh` |
+| the cost is never taken from the client | `test_the_cost_is_never_taken_from_the_client` |
+| one user action is charged once, including a retry after a lost response | `test_billing.py`, `ActionKeyTests` |
+| local and Xcode subscription rows count only on a local backend with the flag on | `02_billing_tests.sql`, `test_billing.py` |
+| App Store data is used only after Apple's signature verifies; a cloud process refuses Xcode data | `test_apple.py` |
+| a notification is processed once, and an older one cannot undo a newer one | `test_apple.py` |
+| no price, purchase or restore control and no credit figure on a child-facing screen | `AccessBlockTests`, screenshots |
+
+The tests run against a stub that mirrors Supabase's default privileges (every
+new table and function granted to `anon` and `authenticated`), so they prove the
+migrations' own revokes rather than a missing grant.
+
 ## Two properties worth restating
 
 **RLS is the boundary, not the API layer.** The backend holds a service-role key

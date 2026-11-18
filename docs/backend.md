@@ -109,6 +109,27 @@ and constraints — useful in the log, schema disclosure in a response.
 tell a client its URL is wrong; `501` says the contract is real and the server
 will catch up.
 
+## Subscriptions, entitlements and credits
+
+Every feature endpoint depends on `FeatureGate` (`app/services/credit_service.py`),
+which checks, in order: the child belongs to the caller, the child is active on
+the plan, the plan includes the feature, a free quota or credits cover it. It
+reserves before the feature service runs and captures or releases after.
+
+- Errors: `feature_locked`, `child_paused`, `insufficient_credits`,
+  `free_quota_reached`, `child_limit_reached`, plus `idempotency_key_required`,
+  `request_in_progress`, `idempotency_key_reused`, `already_processed`.
+- Metered endpoints require an `Idempotency-Key` header (a UUID per user
+  action); a repeated key returns the stored result and is not charged.
+- Parent endpoints: `GET /plans`, `GET /subscription`, `GET /credits`,
+  `GET /credits/history`, `POST /children/active`, `GET /progress/weekly-report`.
+- Apple: `POST /subscriptions/verify` and `POST /apple/notifications` (no user
+  token; Apple's signature only). Configuration: the `APPLE_*` variables.
+- `touch_child_activity` and `add_child_time` are called with the service role
+  (`ServiceContext.service_token`) after ownership is checked.
+
+See [subscriptions.md](subscriptions.md).
+
 ## Health and readiness
 
 `/health` is liveness and checks **nothing external**. An orchestrator uses it
@@ -129,7 +150,9 @@ build the venv with 3.12.
 
 ## Tests
 
-33 tests, all passing. The two that carry the most weight:
+482 tests, all passing (`.venv/bin/python -m pytest tests`). The subscription
+work is covered by `test_billing.py`, `test_apple.py`, `test_activity_recording.py`,
+`test_weekly_report.py` and `test_wording.py`. Two that carry the most weight:
 
 **`test_every_non_public_route_requires_authentication`** iterates the live
 OpenAPI schema and asserts every route except `/health` and `/ready` returns 401
