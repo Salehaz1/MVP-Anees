@@ -94,13 +94,15 @@ Migrations, in order (all applied to the **local** stack only):
 | `0010_activity_functions_service_only.sql` | `touch_child_activity` / `add_child_time` executable by the service role only |
 | `0011_quota_results_and_history.sql` | idempotent free-quota replays, `credit_history`, `active_switch_state` |
 | `0012_stale_reservations_and_apple.sql` | `billing_settings`, `release_stale_reservations`, `subscriptions.last_signed_at` |
+| `0013_account_deletions.sql` | account deletion: `account_deletions`, the wrong-password throttle, `purge_auth_traces` — see [account-deletion.md](account-deletion.md) |
 
 Access: configuration tables are readable by signed-in parents and writable by
 no client role. A parent reads their own subscription, balance, ledger and quota
 use. `subscription_events` and `ai_usage_logs` are back-office only. Every
 function is `security definer`, pins `search_path`, and is executable by the
 service role alone. The ledger refuses UPDATE, DELETE and TRUNCATE, even from
-the owner (except the cascade when an account is deleted).
+the owner (except the cascade when an account is deleted — see
+[account-deletion.md](account-deletion.md)).
 
 ## Changing a number
 
@@ -202,7 +204,8 @@ id, app Apple ID (production) and environment.
   signature): processed once per `notificationUUID`. State comes from the
   verified transaction and renewal info, never from the notification type:
   revoked → active until the verified expiry → grace period → billing retry →
-  expired. An event signed before the newest one applied is recorded and skipped
+  expired. A notification for a deleted account (its `appAccountToken` is in
+  `account_deletions`) is answered `account_deleted` and recreates nothing. An event signed before the newest one applied is recorded and skipped
   (`last_signed_at`); with the App Store Server API key, each notification is
   also confirmed against Apple's latest status.
 - **Xcode data** is not signed by Apple and the library skips signature checks
@@ -253,16 +256,19 @@ Environment variables (`backend/.env.example`):
 | Weekly report, wording fixture | `test_weekly_report.py`, `test_wording.py` |
 | Wording, action keys and retries through the real client, entitlements, access blocks, the gate | `ios/AneesTests/*` |
 | Purchase, Ask to Buy, finishing, restore against StoreKit's test store | `StoreServiceTests` — **skip on a Mac with no Apple ID in Xcode** |
+| Account deletion: nothing of the family left, the other untouched, password re-check and lock, retries | `04_account_deletion.sql`, `test_account_deletion.py`, `AccountDeletionTests` ([account-deletion.md](account-deletion.md)) |
 
 ## Before release
 
-1. **Account deletion.** The app has none. Apple guideline 5.1.1(v) requires
-   in-app account deletion for any app that creates accounts. Build it (the
-   database already cascades a deleted `auth.users` row through every table,
-   ledger included) and tell the parent that an App Store subscription must be
-   cancelled in the App Store.
-2. Apply `0006_dashboard.sql` to the cloud database, then `0007`–`0012`, in order.
+1. Apply `0006_dashboard.sql` to the cloud database, then `0007`–`0013`, in order.
    Never apply `supabase/seed-local`.
+2. **Account deletion's audit-log purge.** In the cloud project, delete a test
+   account from the app, then confirm
+   `select auth_traces_purged from account_deletions order by completed_at desc limit 1`
+   is `true` and `auth.audit_log_entries` no longer names it. If it is `false`
+   (the hosted auth schema refused the database owner), decide with Supabase
+   support how to purge or shorten those entries — the deletion itself works
+   either way. See [account-deletion.md](account-deletion.md).
 3. In the cloud database, confirm
    `select enabled from feature_configurations where feature = 'accept_local_subscriptions'`
    is `false` and `select count(*) from subscriptions where environment in ('local','xcode')` is 0.
@@ -281,7 +287,8 @@ Environment variables (`backend/.env.example`):
 ## Known gaps
 
 1. **Child deletion is removed.** The app cannot delete a child, by decision,
-   pending whether parents need it. Account deletion still removes every child.
+   pending whether parents need it. Deleting the account removes every child
+   ([account-deletion.md](account-deletion.md)).
 2. **Upgrade credits.** Plus → Family grants only the difference. Compared with
    what Apple charges pro rata, the family receives about 400 × (days on Plus ÷ 30)
    fewer credits than a fresh Family subscriber would. Kept as decided; revisit
@@ -298,12 +305,11 @@ Environment variables (`backend/.env.example`):
 6. **Placeholder links.** Terms of Use and Privacy Policy point at example.com.
 7. **The Kids Category decision is open.** The app is built as if it is in the
    Kids Category; the gate stays either way.
-8. **Account deletion is missing** (see Before release, item 1).
-9. **Notification ordering race.** The signed-date guard reads, then writes; two
+8. **Notification ordering race.** The signed-date guard reads, then writes; two
    notifications for one subscription in the same instant could slip past it. The
    App Store Server API key closes this.
-10. **REFUND_REVERSED** restores access, but the balance zeroed by the refund
+9. **REFUND_REVERSED** restores access, but the balance zeroed by the refund
     comes back only with the next period's grant.
-11. **Families who never return** have stale reservations released only by the
+10. **Families who never return** have stale reservations released only by the
     sweep function; no cron runs it yet.
-12. **Mini-games stay playable for a paused child** — they are local and free.
+11. **Mini-games stay playable for a paused child** — they are local and free.

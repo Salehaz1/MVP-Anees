@@ -118,6 +118,29 @@ The tests run against a stub that mirrors Supabase's default privileges (every
 new table and function granted to `anon` and `authenticated`), so they prove the
 migrations' own revokes rather than a missing grant.
 
+## Account deletion
+
+Added with migration 0013. Details in [account-deletion.md](account-deletion.md).
+
+| Guarantee | Where it is proven |
+|---|---|
+| deleting an account leaves nothing of the family in any table of `public` or `auth` (every uuid column searched), and touches no other family | `04_account_deletion.sql`, and once end to end on the local stack |
+| the account deleted is always the token's; the request body cannot name another | `test_the_body_cannot_name_another_account` |
+| the service-role key that deletes the auth user exists only in the backend; the app calls `POST /account/delete` | `test_account_deletion.py`, the audit's no-privileged-key rule |
+| the password is checked again by Supabase Auth before anything is deleted; a wrong one deletes nothing | `test_a_wrong_password_deletes_nothing`, `04_account_deletion.sql` |
+| 5 wrong passwords in 15 minutes lock deletion for 15 minutes, per account, in the database | `04_account_deletion.sql`, `test_five_wrong_passwords_lock_deletion_even_for_the_right_one` |
+| a wrong password is never a 401, so it never signs the parent out | `test_a_wrong_password_deletes_nothing`, `AccountDeletionRequestTests` |
+| the password is never logged or echoed | `test_the_password_never_reaches_the_logs_or_an_error` |
+| a failure before the delete says nothing was deleted; a lost answer says retrying is safe, and a retry answers `deleted` | `test_account_deletion.py`, `AccountDeletionFlowTests` |
+| the tables and functions of 0013 are closed to `anon` and `authenticated` | `04_account_deletion.sql` |
+| the device keeps nothing of the family afterwards: Keychain session, entitlements, games records, URL cache, recordings | `AccountDeletionLocalDataTests` |
+| an App Store notification for a deleted account recreates nothing | `test_a_notification_for_a_deleted_account_recreates_nothing` |
+
+Kept after deletion: one `account_deletions` row (an id and timestamps) and the
+Apple notification log with its account link cleared. Supabase Auth's audit
+log entries for the account are purged — best effort on the hosted project
+(release checklist in [subscriptions.md](subscriptions.md)).
+
 ## Two properties worth restating
 
 **RLS is the boundary, not the API layer.** The backend holds a service-role key
