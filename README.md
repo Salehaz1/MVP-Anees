@@ -26,93 +26,98 @@ docs/           Architecture decisions and phase audits
 
 ## Getting started
 
-### Run everything locally (database on your Mac)
+From a clean Mac to the app running in the Simulator against a local database.
+Nothing here needs the cloud project or any real secret: the local Supabase stack
+makes its own keys, and AI features fall back to a scripted provider without a
+Groq key.
 
-One-time install: Docker ([colima](https://github.com/abiosoft/colima) or Docker
-Desktop) and the Supabase CLI — `brew install colima supabase/tap/supabase`. The
-backend venv from the next section must exist.
+### 1. Tools (one time)
+
+| Tool | Why | Install |
+|---|---|---|
+| Xcode 26 (or newer) with an iOS Simulator | build and run the app (target iOS 17) | App Store, then `sudo xcode-select -s /Applications/Xcode.app` |
+| xcodegen | generates `Anees.xcodeproj` from `ios/project.yml` | `brew install xcodegen` |
+| Python 3.12 or newer | the backend (the production image uses 3.12) | `brew install python` |
+| Docker (colima or Docker Desktop) | runs the local Supabase stack | `brew install colima` |
+| Supabase CLI | starts the stack, applies migrations | `brew install supabase/tap/supabase` |
+| PostgreSQL 16 | only for `./scripts/verify-sql.sh` | `brew install postgresql@16` |
+
+### 2. From scratch, in order
 
 ```bash
-./scripts/db-up.sh   # local Supabase (Postgres + Auth + REST + Studio), migrations, Arabic sample data
-./scripts/dev.sh --ml   # the FastAPI backend on the local database, with the handwriting and pronunciation models
+# Backend environment
+cd backend
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+.venv/bin/pip install -r requirements-ml.txt   # optional, large: only for --ml (handwriting, pronunciation)
+cp .env.example .env                            # see "Configuration" below
+cd ..
+
+# iOS configuration (the Debug build includes this file and fails without it)
+cp ios/Config/Secrets.example.xcconfig ios/Config/Secrets.xcconfig
+
+# Local database: starts Docker and Supabase, applies supabase/migrations,
+# supabase/seed and supabase/seed-local, writes backend/.env.local and
+# ios/Config/Local.xcconfig with the local keys
+./scripts/db-up.sh
+
+# Backend on http://127.0.0.1:8000 (add --ml for the two model-based activities)
+./scripts/dev.sh
+
+# iOS app
+cd ios && xcodegen generate && open Anees.xcodeproj
 ```
 
-`--ml` is what makes مقيم الخط and محسن النطق work. Without it those two answer
-503 and the app shows them as unavailable. Loading the models takes about a minute;
-the first run also downloads ~360 MB.
+In Xcode, run the **Anees** scheme (Debug) on a Simulator. Its pre-action also
+runs `dev.sh --ensure`, so the backend starts if it is not running. Sign in as
+**sara@anees.test**; the password is in the header of
+`supabase/seed-local/0001_sample_data.sql`. سارة has two children, ليان and
+يوسف, with history in every activity.
 
-Then run the app from Xcode (Debug, Simulator) and sign in as **sara@anees.test**.
-The password is in the header of `supabase/seed-local/0001_sample_data.sql`. The
-account (سارة) has two children, ليان and يوسف, with stories, quiz words,
-achievements, a week of progress, and history in all six activities, so every
-screen shows content. The AI features still call Groq with the key from
-`backend/.env`. Only the database is local.
+### Configuration
+
+All real values stay in gitignored files. The committed examples hold none.
+
+| File | From | What it needs |
+|---|---|---|
+| `backend/.env` | `backend/.env.example` | Locally, nothing is required: `.env.local` supplies the Supabase values. `GROQ_API_KEY` is optional (without it the AI features answer from a scripted provider). The cloud keys and the `APPLE_*` values are for the cloud and App Store only, see [docs/subscriptions.md](docs/subscriptions.md). |
+| `backend/.env.local` | written by `db-up.sh` | `APP_ENV=local` and the local stack's URL and keys. Do not edit by hand. |
+| `ios/Config/Secrets.xcconfig` | `ios/Config/Secrets.example.xcconfig` | The cloud project's host and **publishable** key. A copy of the example is enough to run against the local stack. Never put the service-role key here. |
+| `ios/Config/Local.xcconfig` | written by `db-up.sh` | `APP_ENV=local`, the host, the local publishable key. For a real iPhone, set `LOCAL_DEV_HOST` to the Mac's LAN address (`ipconfig getifaddr en0`). |
+
+`APP_ENV` (`local` or `cloud`) in the last two files is the one switch;
+`./scripts/use-env.sh local|cloud` flips both. Release builds always use the cloud
+and never read `Local.xcconfig`. Never apply `supabase/seed-local` to the cloud.
+
+### Database
 
 | Command | What it does |
 |---|---|
-| `./scripts/db-up.sh` | Start the stack. Data persists across restarts (Docker volume). |
-| `./scripts/db-down.sh` | Stop it and keep the data. |
-| `./scripts/db-reset.sh` | Wipe the local DB, re-run every migration and seed. |
-| `./scripts/use-env.sh local\|cloud` | Flip `APP_ENV` for the backend and iOS Debug together. |
+| `./scripts/db-up.sh` | Start the stack. Data persists in a Docker volume. |
+| `./scripts/db-down.sh` | Stop it, keep the data. |
+| `supabase migration up --local` | Apply migrations added since your volume was created (`db-up.sh` applies them only to a fresh volume). |
+| `./scripts/db-reset.sh` | Wipe the local database and re-run every migration and seed. |
 
-Studio (table browser) is at http://127.0.0.1:54323 and password-reset emails land
-in Mailpit at http://127.0.0.1:54324.
+Studio is at http://127.0.0.1:54323; password-reset emails land in Mailpit at
+http://127.0.0.1:54324.
 
-**The switch is `APP_ENV`** (`local` or `cloud`), in two gitignored files that
-`db-up.sh` writes and never overwrites your choice in:
-
-- `backend/.env.local`: the backend layers it over `backend/.env` (the cloud
-  config, untouched). It refuses to start in `local` mode unless `SUPABASE_URL`
-  is a local address.
-- `ios/Config/Local.xcconfig`: Debug builds only. **Release builds always use the
-  cloud** and never read this file.
-
-After switching, restart the API (`./scripts/dev.sh --stop && ./scripts/dev.sh --ml`)
-and rebuild the app.
-
-**On a real iPhone** (same Wi-Fi), set `LOCAL_DEV_HOST` in
-`ios/Config/Local.xcconfig` to the Mac's LAN address (`ipconfig getifaddr en0`)
-and rebuild. The Debug build adds `NSAllowsLocalNetworking` for plain HTTP to
-local addresses. Release builds carry no ATS exception (see the "Allow local
-HTTP" phase in `ios/project.yml`).
-
-Local sample data lives in `supabase/seed-local/`, separate from `supabase/seed/`
-(which also goes to the cloud project). Never apply `seed-local` to the cloud.
-
-### Backend
+### Checks
 
 ```bash
-cd backend
-python3 -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
-cp .env.example .env   # fill in GROQ_API_KEY and Supabase keys
-uvicorn app.main:app --reload
+./scripts/verify-sql.sh                              # migrations, RLS, billing, account deletion
+backend/.venv/bin/python -m pytest backend/tests
+./scripts/typecheck-ios.sh                           # SwiftUI sources against the macOS SDK
+python3 scripts/audit-ui.py --strict
+cd ios && xcodebuild test -project Anees.xcodeproj -scheme Anees \
+  -destination 'platform=iOS Simulator,name=iPhone 17 Pro' -only-testing:AneesTests
 ```
 
-### iOS
+Known: 4 assertions in 3 `AppSessionTests` fail (they predate the login-first
+launch), and `StoreServiceTests` skip on a Mac with no Apple ID in Xcode.
 
-Building and running requires full Xcode. Verifying the code does not:
-
-```bash
-./scripts/typecheck-ios.sh   # typechecks every SwiftUI source against the macOS SDK
-./scripts/verify-logic.sh    # compiles the sources and runs assertions against them
-```
-
-Neither XCTest nor Swift Testing ships with Command Line Tools, so `ios/AneesTests/`
-cannot run until Xcode is installed. `verify-logic.sh` covers the pure logic in the
-meantime — locale formatting, validation rules, model invariants, and the full session
-state machine.
-
-With Xcode installed:
-
-```bash
-cd ios
-xcodegen generate   # regenerates Anees.xcodeproj from project.yml after any target/config change
-open Anees.xcodeproj
-```
-
-`project.yml` is the source of truth for the Xcode project; `Anees.xcodeproj` is generated
-and committed for convenience.
+`--ml` loads the handwriting and pronunciation models (about a minute; the first
+run downloads ~360 MB). Without it those two activities answer 503 and the app
+shows them as unavailable.
 
 ## Development process
 
